@@ -1,26 +1,24 @@
-# gesassistida.github.io
-GESASSISTIDA - Sua empresa assistida na Reforma Tributária
+# GESASSISTIDA
 
-# GESASSISTIDA - FASE 1
-Sua empresa assistida na Reforma Tributária.
+Sistema de gestão assistida - Reforma Tributária CBS.
 
-## Hospedagem
-GitHub Pages - só frontend. Backend real em Google Apps Script.
+## Como usar no GitHub Pages
 
-## Como publicar
-1. Crie o repositório `gesassistida`
-2. Suba todos os arquivos desta pasta
-3. Settings > Pages > Branch: main / Root
-4. Acesse: https://SEU-USUARIO.github.io/gesassistida/
+1. Suba o `index.html` e o `gesassistida-512x512.png` na raiz do repositório `gesassistida.github.io`
+2. Acesse https://gesassistida.github.io
+3. Login: `gesassistida@gmail.com` / `123456`
+
+## Fornecedores fictícios já carregados
+
+- DISTRIBUIDORA ALFA LTDA - 11.222.333/0001-44 - VERMELHO - Maceió / AL
+- COMERCIAL BETA LTDA - 44.555.666/0001-77 - VERDE - Recife / PE
+- ATACADISTA GAMA LTDA - 77.888.999/0001-22 - AMARELO - Travado R$ 8.200,00 - Aracaju / SE
 
 ## Estrutura
-- index.html - Telas
-- css/styles.css - Estilos
-- js/app.js - Lógica frontend (LocalStorage - demo)
-- manifest.json - PWA
-- sw.js - Service Worker / offline
-- icons/ - Logotipos 192 e 512
 
-## Próximos passos
-FASE 2: XML + Score Fornecedor
-FASE 3: Integração Receita via Apps Script (substituir LocalStorage por google.script.run)
+- `index.html` - Site completo (HTML + CSS + JS em um arquivo, salva no localStorage)
+- `Code.gs` - Backend para Apps Script + Google Planilha (opcional, se quiser usar a versão com planilha)
+
+## Versão Apps Script
+
+Se quiser a versão com Google Planilha, use os arquivos `Code.gs`, `Index.html`, `Styles.html` e `Scripts.html` da versão Apps Script.
