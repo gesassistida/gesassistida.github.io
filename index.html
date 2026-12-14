@@ -84,7 +84,7 @@
       </section>
 
       <section id="tela-empresa" class="tela hidden">
-        <h2>Cadastro da Empresa</h2>
+        <h2>Cadastro da Empresa - Matriz</h2>
         <label>CNPJ Completo (14 dígitos)
           <input id="f-cnpj" placeholder="12.345.678/0001-90" maxlength="18">
         </label>
@@ -109,6 +109,43 @@
         </label>
         <button id="btn-salvar-empresa">Salvar Empresa</button>
         <p id="msg-empresa"></p>
+
+        <div class="box">
+          <h3>🏢 Empresas Cadastradas</h3>
+          <div class="table-wrap">
+            <table class="grid">
+              <thead><tr><th>CNPJ Base</th><th>Razão Social</th><th>Tipo</th><th>Regime</th></tr></thead>
+              <tbody id="grid-empresas"><tr><td colspan="4">Carregando...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="box">
+          <h3>🏪 Cadastro de Filial</h3>
+          <label>CNPJ da Filial (14 dígitos)
+            <input id="fil-cnpj" placeholder="12.345.678/0002-00" maxlength="18">
+          </label>
+          <button id="btn-buscar-filial">🔍 Buscar Filial na Receita</button>
+          <p id="fil-situacao"></p>
+          <label>Nome da Filial
+            <input id="fil-nome" placeholder="Ex: FILIAL CENTRO">
+          </label>
+          <label>Responsável
+            <input id="fil-responsavel" placeholder="Nome do responsável pela filial">
+          </label>
+          <button id="btn-salvar-filial">+ Adicionar Filial</button>
+          <p id="msg-filial"></p>
+        </div>
+
+        <div class="box">
+          <h3>🏪 Filiais Cadastradas</h3>
+          <div class="table-wrap">
+            <table class="grid">
+              <thead><tr><th>CNPJ</th><th>Nome</th><th>Responsável</th><th>Status</th><th>Ação</th></tr></thead>
+              <tbody id="grid-filiais"><tr><td colspan="5">Nenhuma filial ainda.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
       </section>
 
       <section id="tela-usuarios" class="tela hidden">
