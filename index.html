@@ -84,78 +84,80 @@
       </section>
 
       <section id="tela-empresa" class="tela hidden">
-        <h2>Cadastro da Empresa - Matriz</h2>
-        <label>CNPJ Completo (14 dígitos)
-          <input id="f-cnpj" placeholder="12.345.678/0001-90" maxlength="18">
-        </label>
-        <button id="btn-buscar-cnpj">🔍 Buscar na Receita Federal</button>
-        <p id="f-situacao"></p>
-        <label>Razão Social
-          <input id="f-razao" placeholder="Preenchido automaticamente">
-        </label>
-        <label>Nome Fantasia
-          <input id="f-fantasia" placeholder="Preenchido automaticamente">
-        </label>
-        <label>Município / UF
-          <input id="f-municipio" placeholder="Preenchido automaticamente" readonly>
-        </label>
-        <label>Regime
-          <select id="f-regime">
-            <option>Lucro Real</option>
-            <option>Lucro Presumido</option>
-            <option>Simples Híbrido</option>
-            <option>Simples Nacional</option>
-          </select>
-        </label>
-        <button id="btn-salvar-empresa">Salvar Empresa</button>
-        <p id="msg-empresa"></p>
+        <div class="titulo-com-botao">
+          <h2>Empresas e Filiais</h2>
+          <button id="btn-novo-empresa" class="btn-novo">+ Novo</button>
+        </div>
 
         <div class="box">
-          <h3>🏢 Empresas Cadastradas</h3>
+          <h3>🏢 Grid - Empresas e Filiais</h3>
           <div class="table-wrap">
             <table class="grid">
-              <thead><tr><th>CNPJ Base</th><th>Razão Social</th><th>Tipo</th><th>Regime</th></tr></thead>
-              <tbody id="grid-empresas"><tr><td colspan="4">Carregando...</td></tr></tbody>
+              <thead><tr><th>CNPJ</th><th>Nome / Razão Social</th><th>Tipo</th><th>Responsável</th><th>Status</th><th>AÇÕES</th></tr></thead>
+              <tbody id="grid-empresas"><tr><td colspan="6">Carregando...</td></tr></tbody>
             </table>
           </div>
         </div>
 
-        <div class="box">
-          <h3>🏪 Cadastro de Filial</h3>
-          <label>CNPJ da Filial (14 dígitos)
-            <input id="fil-cnpj" placeholder="12.345.678/0002-00" maxlength="18">
+        <div id="form-empresa" class="box hidden">
+          <h3 id="titulo-form-empresa">Nova Empresa / Filial</h3>
+          <label>Tipo
+            <select id="f-tipo">
+              <option value="MATRIZ">Matriz - Empresa</option>
+              <option value="FILIAL">Filial</option>
+            </select>
           </label>
-          <button id="btn-buscar-filial">🔍 Buscar Filial na Receita</button>
-          <p id="fil-situacao"></p>
-          <label>Nome da Filial
-            <input id="fil-nome" placeholder="Ex: FILIAL CENTRO">
+          <label>CNPJ Completo (14 dígitos)
+            <input id="f-cnpj" placeholder="12.345.678/0001-90" maxlength="18">
           </label>
-          <label>Responsável
-            <input id="fil-responsavel" placeholder="Nome do responsável pela filial">
+          <button id="btn-buscar-cnpj">🔍 Buscar na Receita Federal</button>
+          <p id="f-situacao"></p>
+          <label>Razão Social / Nome da Filial
+            <input id="f-razao" placeholder="Preenchido automaticamente">
           </label>
-          <button id="btn-salvar-filial">+ Adicionar Filial</button>
-          <p id="msg-filial"></p>
-        </div>
-
-        <div class="box">
-          <h3>🏪 Filiais Cadastradas</h3>
-          <div class="table-wrap">
-            <table class="grid">
-              <thead><tr><th>CNPJ</th><th>Nome</th><th>Responsável</th><th>Status</th><th>Ação</th></tr></thead>
-              <tbody id="grid-filiais"><tr><td colspan="5">Nenhuma filial ainda.</td></tr></tbody>
-            </table>
+          <label>Nome Fantasia
+            <input id="f-fantasia" placeholder="Preenchido automaticamente">
+          </label>
+          <label>Município / UF
+            <input id="f-municipio" placeholder="Preenchido automaticamente" readonly>
+          </label>
+          <div id="campo-responsavel" class="hidden">
+            <label>Responsável pela Filial
+              <input id="fil-responsavel" placeholder="Nome do responsável pela filial">
+            </label>
           </div>
+          <label>Regime
+            <select id="f-regime">
+              <option>Lucro Real</option>
+              <option>Lucro Presumido</option>
+              <option>Simples Híbrido</option>
+              <option>Simples Nacional</option>
+            </select>
+          </label>
+          <button id="btn-salvar-empresa">Salvar</button>
+          <button id="btn-cancelar-empresa" style="background:#6B7280">Cancelar</button>
+          <p id="msg-empresa"></p>
         </div>
       </section>
 
       <section id="tela-usuarios" class="tela hidden">
         <div class="titulo-com-botao">
           <h2>Usuários</h2>
-          <button id="btn-novo-usuario" class="btn-novo">+ Novo Usuário</button>
+          <button id="btn-novo-usuario" class="btn-novo">+ Novo</button>
+        </div>
+
+        <div class="box">
+          <h3>👥 Grid - Usuários Cadastrados</h3>
+          <div class="table-wrap">
+            <table class="grid">
+              <thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Status</th><th>AÇÕES</th></tr></thead>
+              <tbody id="grid-usuarios"><tr><td colspan="5">Carregando...</td></tr></tbody>
+            </table>
+          </div>
         </div>
 
         <div id="form-usuario" class="box hidden">
-          <h3>Novo Usuário</h3>
+          <h3 id="titulo-form-usuario">Novo Usuário</h3>
           <label>E-mail
             <input id="u-email" placeholder="financeiro@suaempresa.com">
           </label>
@@ -177,16 +179,6 @@
           <button id="btn-salvar-usuario">Salvar Usuário</button>
           <button id="btn-cancelar-usuario" style="background:#6B7280">Cancelar</button>
           <p id="msg-usuario"></p>
-        </div>
-
-        <div class="box">
-          <h3>👥 Usuários Cadastrados</h3>
-          <div class="table-wrap">
-            <table class="grid">
-              <thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Status</th><th>Ação</th></tr></thead>
-              <tbody id="grid-usuarios"><tr><td colspan="5">Carregando...</td></tr></tbody>
-            </table>
-          </div>
         </div>
       </section>
 
