@@ -18,18 +18,16 @@
         <div id="login-logo-fallback" class="login-logo-fallback" style="display:none">G</div>
       </div>
       <div class="login-title">GES<span>ASSISTIDA</span></div>
-      <div class="login-subtitle">Gestão Assistida da Reforma Tributária</div>
       <label>E-mail <input id="login-email" type="email" placeholder="voce@suaempresa.com"></label>
       <label>Senha <input id="login-senha" type="password" placeholder="Sua senha"></label>
       <button id="btn-login" class="btn-primary">Entrar →</button>
       <p id="login-msg" class="login-msg"></p>
-      <div class="login-badge">🔒 Acesso restrito • CBS • Reforma Tributária</div>
     </div>
   </div>
 
   <div id="app-conteudo" class="hidden">
     <aside class="sidebar">
-      <div class="logo">
+      <div class="logo logo-vertical">
         <img src="gesassistida-512x512.png?v=4" class="logo-img" alt="" onerror="this.style.display='none';document.getElementById('logo-fallback').style.display='flex'">
         <div id="logo-fallback" class="logo-fallback" style="display:none">G</div>
         <span class="logo-text">GES<span>ASSISTIDA</span></span>
@@ -41,9 +39,6 @@
         <button class="menu-btn" data-tela="fornecedores"><span class="menu-icon">🚚</span><span class="menu-label">Fornecedores</span></button>
         <button class="menu-btn" data-tela="saude"><span class="menu-icon">🩺</span><span class="menu-label">Saúde do Sistema</span></button>
       </nav>
-      <div class="ambiente sidebar-label">AMBIENTE: PILOTO - DADOS FICTÍCIOS</div>
-      <button id="btn-instalar" class="btn-instalar hidden sidebar-label">📲 Instalar App</button>
-      <button id="btn-sair" class="btn-danger sidebar-label">Sair</button>
     </aside>
 
     <main class="main">
@@ -55,12 +50,18 @@
             <option>02/2027</option>
             <option>12/2026</option>
           </select>
-          <div class="user-top" id="user-top-btn" title="Clique para sair">
-            <img id="avatar-top" class="avatar-top" src="" alt="" style="display:none">
-            <div id="avatar-inicial" class="avatar-inicial">A</div>
-            <div class="user-top-info">
-              <b id="nome-top">Usuário</b>
-              <small id="perfil-top">Perfil</small>
+          <div class="user-menu-wrap">
+            <div class="user-top" id="user-top-btn" title="Clique para abrir o menu">
+              <img id="avatar-top" class="avatar-top" src="" alt="" style="display:none">
+              <div id="avatar-inicial" class="avatar-inicial">A</div>
+              <div class="user-top-info">
+                <b id="nome-top">Usuário</b>
+                <small id="perfil-top">Perfil</small>
+              </div>
+              <span class="user-seta">▾</span>
+            </div>
+            <div id="user-dropdown" class="user-dropdown hidden">
+              <button id="btn-sair-dropdown" class="user-dropdown-item perigo">🚪 Sair</button>
             </div>
           </div>
         </div>
