@@ -57,6 +57,11 @@ body{margin:0;font-family:Inter,Arial,sans-serif;background:#F3F5F7;color:#0F2A4
 .box{background:#fff;padding:18px;border-radius:12px;margin-bottom:14px}
 button{background:#0F2A44;color:#fff;border:0;padding:10px 16px;border-radius:8px;cursor:pointer}
 input,select{display:block;width:100%;padding:12px;margin:6px 0 14px;border:1px solid #ddd;border-radius:10px}
+.table-wrap{overflow-x:auto}
+.grid{width:100%;border-collapse:collapse;font-size:13px;min-width:520px}
+.grid th{background:#0F2A44;color:#fff;text-align:left;padding:10px}
+.grid td{padding:10px;border-bottom:1px solid #eee}
+.grid tr:nth-child(even) td{background:#F9FAFB}
 @media(max-width:768px){
   #app-conteudo{display:block}
   .sidebar{width:100%;position:relative;min-height:auto;padding:16px;overflow:visible}
