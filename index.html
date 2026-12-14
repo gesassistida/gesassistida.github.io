@@ -6,22 +6,21 @@
   <title>GESASSISTIDA</title>
   <meta name="theme-color" content="#0F2A44">
   <link rel="manifest" href="manifest.json">
-  <link rel="icon" href="icons/gesassistida-logo.png">
+  <link rel="icon" href="gesassistida-512x512.png?v=4">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
 
   <div id="tela-login" class="login-wrapper">
     <div class="login-card">
-      <img src="icons/gesassistida-logo.png" class="login-logo" alt="GESASSISTIDA">
+      <div class="login-logo-wrap">
+        <img src="gesassistida-512x512.png?v=4" class="login-logo" alt="" onerror="this.style.display='none';document.getElementById('login-logo-fallback').style.display='flex'">
+        <div id="login-logo-fallback" class="login-logo-fallback" style="display:none">G</div>
+      </div>
       <div class="login-title">GES<span>ASSISTIDA</span></div>
       <div class="login-subtitle">Gestão Assistida da Reforma Tributária</div>
-      <label>E-mail
-        <input id="login-email" type="email" placeholder="voce@suaempresa.com">
-      </label>
-      <label>Senha
-        <input id="login-senha" type="password" placeholder="Sua senha">
-      </label>
+      <label>E-mail <input id="login-email" type="email" placeholder="voce@suaempresa.com"></label>
+      <label>Senha <input id="login-senha" type="password" placeholder="Sua senha"></label>
       <button id="btn-login" class="btn-primary">Entrar →</button>
       <p id="login-msg" class="login-msg"></p>
       <div class="login-badge">🔒 Acesso restrito • CBS • Reforma Tributária</div>
@@ -31,14 +30,15 @@
   <div id="app-conteudo" class="hidden">
     <aside class="sidebar">
       <div class="logo">
-        <img src="icons/gesassistida-logo.png" alt="GESASSISTIDA">
+        <img src="gesassistida-512x512.png?v=4" class="logo-img" alt="" onerror="this.style.display='none';document.getElementById('logo-fallback').style.display='flex'">
+        <div id="logo-fallback" class="logo-fallback" style="display:none">G</div>
         <span class="logo-text">GES<span>ASSISTIDA</span></span>
       </div>
-      <p id="user-logado" class="user-logado sidebar-label"></p>
       <nav>
         <button class="menu-btn active" data-tela="dashboard"><span class="menu-icon">📊</span><span class="menu-label">Dashboard</span></button>
         <button class="menu-btn" data-tela="empresa"><span class="menu-icon">🏢</span><span class="menu-label">Empresa</span></button>
         <button class="menu-btn" data-tela="usuarios"><span class="menu-icon">👥</span><span class="menu-label">Usuários</span></button>
+        <button class="menu-btn" data-tela="fornecedores"><span class="menu-icon">🚚</span><span class="menu-label">Fornecedores</span></button>
         <button class="menu-btn" data-tela="saude"><span class="menu-icon">🩺</span><span class="menu-label">Saúde do Sistema</span></button>
       </nav>
       <div class="ambiente sidebar-label">AMBIENTE: PILOTO - DADOS FICTÍCIOS</div>
@@ -83,124 +83,106 @@
       </section>
 
       <section id="tela-empresa" class="tela hidden">
-        <div class="titulo-com-botao">
+        <div class="page-header">
           <h2>Empresas e Filiais</h2>
-          <button id="btn-novo-empresa" class="btn-novo">+ Novo</button>
-        </div>
-        <div class="box">
-          <h3>🏢 Grid - Empresas e Filiais</h3>
-          <div class="grid-toolbar">
-            <div class="search-box">
-              <span class="search-icon">🔍</span>
-              <input id="pesquisa-empresa" placeholder="Pesquisar empresa, CNPJ, responsável...">
-              <button id="btn-limpar-empresa" class="btn-limpar" title="Limpar pesquisa">✕</button>
-            </div>
+          <div class="page-actions">
+            <button id="btn-novo-empresa" class="btn-novo">+ Novo</button>
+            <button id="btn-import-empresa" class="btn-icon">⬇</button>
+            <input type="file" id="import-empresa" accept=".csv,.txt" style="display:none">
+            <button id="btn-print-empresa" class="btn-icon">🖨</button>
           </div>
+        </div>
+        <div class="grid-toolbar">
+          <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input id="pesquisa-empresa" placeholder="Buscar...">
+            <button id="btn-limpar-empresa" class="btn-limpar">✕</button>
+          </div>
+        </div>
+        <div class="contador" id="contador-empresa">0 de 0 registro(s)</div>
+        <div class="box">
           <div class="table-wrap">
             <table class="grid">
               <thead><tr>
-                <th data-ordem-empresa="cnpj">CNPJ <span id="seta-emp-cnpj"></span></th>
-                <th data-ordem-empresa="nome">NOME / RAZÃO SOCIAL <span id="seta-emp-nome"></span></th>
-                <th data-ordem-empresa="tipo">TIPO <span id="seta-emp-tipo"></span></th>
-                <th data-ordem-empresa="responsavel">RESPONSÁVEL <span id="seta-emp-responsavel"></span></th>
-                <th data-ordem-empresa="status">STATUS <span id="seta-emp-status"></span></th>
+                <th data-ordem-empresa="cnpj">CNPJ <span id="seta-emp-cnpj">↕</span></th>
+                <th data-ordem-empresa="nome">NOME / RAZÃO SOCIAL <span id="seta-emp-nome">↕</span></th>
+                <th data-ordem-empresa="tipo">TIPO <span id="seta-emp-tipo">↕</span></th>
+                <th data-ordem-empresa="responsavel">RESPONSÁVEL <span id="seta-emp-responsavel">↕</span></th>
+                <th data-ordem-empresa="status">STATUS <span id="seta-emp-status">↕</span></th>
                 <th>AÇÕES</th>
               </tr></thead>
               <tbody id="grid-empresas"><tr><td colspan="6">Carregando...</td></tr></tbody>
             </table>
           </div>
         </div>
-        <div id="form-empresa" class="box hidden">
-          <h3 id="titulo-form-empresa">Nova Empresa / Filial</h3>
-          <label>Tipo
-            <select id="f-tipo">
-              <option value="MATRIZ">Matriz - Empresa</option>
-              <option value="FILIAL">Filial</option>
-            </select>
-          </label>
-          <label>CNPJ Completo (14 dígitos)
-            <input id="f-cnpj" placeholder="12.345.678/0001-90" maxlength="18">
-          </label>
-          <button id="btn-buscar-cnpj">🔍 Buscar na Receita Federal</button>
-          <p id="f-situacao"></p>
-          <label>Razão Social / Nome da Filial
-            <input id="f-razao" placeholder="Preenchido automaticamente">
-          </label>
-          <label>Nome Fantasia
-            <input id="f-fantasia" placeholder="Preenchido automaticamente">
-          </label>
-          <label>Município / UF
-            <input id="f-municipio" placeholder="Preenchido automaticamente" readonly>
-          </label>
-          <div id="campo-responsavel" class="hidden">
-            <label>Responsável pela Filial
-              <input id="fil-responsavel" placeholder="Nome do responsável pela filial">
-            </label>
-          </div>
-          <label>Regime
-            <select id="f-regime">
-              <option>Lucro Real</option>
-              <option>Lucro Presumido</option>
-              <option>Simples Híbrido</option>
-              <option>Simples Nacional</option>
-            </select>
-          </label>
-          <button id="btn-salvar-empresa">Salvar</button>
-          <button id="btn-cancelar-empresa" style="background:#6B7280">Cancelar</button>
-          <p id="msg-empresa"></p>
-        </div>
       </section>
 
       <section id="tela-usuarios" class="tela hidden">
-        <div class="titulo-com-botao">
+        <div class="page-header">
           <h2>Usuários</h2>
-          <button id="btn-novo-usuario" class="btn-novo">+ Novo</button>
-        </div>
-        <div class="box">
-          <h3>👥 Grid - Usuários Cadastrados</h3>
-          <div class="grid-toolbar">
-            <div class="search-box">
-              <span class="search-icon">🔍</span>
-              <input id="pesquisa-usuario" placeholder="Pesquisar nome, e-mail, perfil...">
-              <button id="btn-limpar-usuario" class="btn-limpar" title="Limpar pesquisa">✕</button>
-            </div>
+          <div class="page-actions">
+            <button id="btn-novo-usuario" class="btn-novo">+ Novo</button>
+            <button id="btn-import-usuario" class="btn-icon">⬇</button>
+            <input type="file" id="import-usuario" accept=".csv,.txt" style="display:none">
+            <button id="btn-print-usuario" class="btn-icon">🖨</button>
           </div>
+        </div>
+        <div class="grid-toolbar">
+          <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input id="pesquisa-usuario" placeholder="Buscar...">
+            <button id="btn-limpar-usuario" class="btn-limpar">✕</button>
+          </div>
+        </div>
+        <div class="contador" id="contador-usuario">0 de 0 registro(s)</div>
+        <div class="box">
           <div class="table-wrap">
             <table class="grid">
               <thead><tr>
-                <th data-ordem-usuario="nome">NOME <span id="seta-usu-nome"></span></th>
-                <th data-ordem-usuario="email">E-MAIL <span id="seta-usu-email"></span></th>
-                <th data-ordem-usuario="perfil">PERFIL <span id="seta-usu-perfil"></span></th>
-                <th data-ordem-usuario="status">STATUS <span id="seta-usu-status"></span></th>
+                <th data-ordem-usuario="nome">NOME <span id="seta-usu-nome">↕</span></th>
+                <th data-ordem-usuario="email">E-MAIL <span id="seta-usu-email">↕</span></th>
+                <th data-ordem-usuario="perfil">PERFIL <span id="seta-usu-perfil">↕</span></th>
+                <th data-ordem-usuario="status">STATUS <span id="seta-usu-status">↕</span></th>
                 <th>AÇÕES</th>
               </tr></thead>
               <tbody id="grid-usuarios"><tr><td colspan="5">Carregando...</td></tr></tbody>
             </table>
           </div>
         </div>
-        <div id="form-usuario" class="box hidden">
-          <h3 id="titulo-form-usuario">Novo Usuário</h3>
-          <label>E-mail
-            <input id="u-email" placeholder="financeiro@suaempresa.com">
-          </label>
-          <label>Nome
-            <input id="u-nome">
-          </label>
-          <label>Perfil
-            <select id="u-perfil">
-              <option>ADMIN</option>
-              <option>FINANCEIRO</option>
-              <option>FISCAL</option>
-              <option>DIRETORIA</option>
-              <option>LEITURA</option>
-            </select>
-          </label>
-          <label>Senha inicial
-            <input id="u-senha" type="password" placeholder="Senha do novo usuário">
-          </label>
-          <button id="btn-salvar-usuario">Salvar Usuário</button>
-          <button id="btn-cancelar-usuario" style="background:#6B7280">Cancelar</button>
-          <p id="msg-usuario"></p>
+      </section>
+
+      <section id="tela-fornecedores" class="tela hidden">
+        <div class="page-header">
+          <h2>Fornecedores</h2>
+          <div class="page-actions">
+            <button id="btn-novo-fornecedor" class="btn-novo">+ Novo</button>
+            <button id="btn-import-fornecedor" class="btn-icon">⬇</button>
+            <input type="file" id="import-fornecedor" accept=".csv,.txt" style="display:none">
+            <button id="btn-print-fornecedor" class="btn-icon">🖨</button>
+          </div>
+        </div>
+        <div class="grid-toolbar">
+          <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input id="pesquisa-fornecedor" placeholder="Buscar...">
+            <button id="btn-limpar-fornecedor" class="btn-limpar">✕</button>
+          </div>
+        </div>
+        <div class="contador" id="contador-fornecedor">0 de 0 registro(s)</div>
+        <div class="box">
+          <div class="table-wrap">
+            <table class="grid">
+              <thead><tr>
+                <th data-ordem-fornecedor="cnpj">CNPJ <span id="seta-for-cnpj">↕</span></th>
+                <th data-ordem-fornecedor="razao">RAZÃO SOCIAL <span id="seta-for-razao">↕</span></th>
+                <th data-ordem-fornecedor="score">SCORE <span id="seta-for-score">↕</span></th>
+                <th data-ordem-fornecedor="travado">CRÉDITO TRAVADO <span id="seta-for-travado">↕</span></th>
+                <th data-ordem-fornecedor="status">STATUS <span id="seta-for-status">↕</span></th>
+                <th>AÇÕES</th>
+              </tr></thead>
+              <tbody id="grid-fornecedores"><tr><td colspan="6">Carregando...</td></tr></tbody>
+            </table>
+          </div>
         </div>
       </section>
 
@@ -210,6 +192,109 @@
         <div id="saude-result"></div>
       </section>
     </main>
+  </div>
+
+  <div id="modal-empresa" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="titulo-form-empresa">Nova Empresa / Filial</h3>
+        <button id="btn-fechar-modal-empresa" class="modal-fechar">✕</button>
+      </div>
+      <div class="modal-body">
+        <label>Tipo
+          <select id="f-tipo">
+            <option value="MATRIZ">Matriz - Empresa</option>
+            <option value="FILIAL">Filial</option>
+          </select>
+        </label>
+        <label>CNPJ Completo (14 dígitos) <input id="f-cnpj" placeholder="12.345.678/0001-90" maxlength="18"></label>
+        <button id="btn-buscar-cnpj">🔍 Buscar na Receita Federal</button>
+        <p id="f-situacao"></p>
+        <label>Razão Social / Nome da Filial <input id="f-razao"></label>
+        <label>Nome Fantasia <input id="f-fantasia"></label>
+        <label>Município / UF <input id="f-municipio" readonly></label>
+        <div id="campo-responsavel" class="hidden">
+          <label>Responsável pela Filial <input id="fil-responsavel"></label>
+        </div>
+        <label>Regime
+          <select id="f-regime">
+            <option>Lucro Real</option>
+            <option>Lucro Presumido</option>
+            <option>Simples Híbrido</option>
+            <option>Simples Nacional</option>
+          </select>
+        </label>
+        <p id="msg-empresa"></p>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-cancelar-empresa" style="background:#6B7280">Cancelar</button>
+        <button id="btn-salvar-empresa" class="btn-novo">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-usuario" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="titulo-form-usuario">Novo Usuário</h3>
+        <button id="btn-fechar-modal-usuario" class="modal-fechar">✕</button>
+      </div>
+      <div class="modal-body">
+        <label>E-mail <input id="u-email"></label>
+        <label>Nome <input id="u-nome"></label>
+        <label>Perfil
+          <select id="u-perfil">
+            <option>ADMIN</option>
+            <option>FINANCEIRO</option>
+            <option>FISCAL</option>
+            <option>DIRETORIA</option>
+            <option>LEITURA</option>
+          </select>
+        </label>
+        <label>Senha inicial <input id="u-senha" type="password"></label>
+        <p id="msg-usuario"></p>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-cancelar-usuario" style="background:#6B7280">Cancelar</button>
+        <button id="btn-salvar-usuario" class="btn-novo">Salvar Usuário</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-fornecedor" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="titulo-form-fornecedor">Novo Fornecedor</h3>
+        <button id="btn-fechar-modal-fornecedor" class="modal-fechar">✕</button>
+      </div>
+      <div class="modal-body">
+        <label>CNPJ Completo (14 dígitos) <input id="for-cnpj" placeholder="12.345.678/0001-90" maxlength="18"></label>
+        <button id="btn-buscar-cnpj-fornecedor">🔍 Buscar na Receita Federal</button>
+        <p id="for-situacao"></p>
+        <label>Razão Social <input id="for-razao"></label>
+        <label>Nome Fantasia <input id="for-fantasia"></label>
+        <label>Município / UF <input id="for-municipio" readonly></label>
+        <label>Score
+          <select id="for-score">
+            <option value="VERDE">🟢 VERDE - Paga em dia</option>
+            <option value="AMARELO">🟡 AMARELO - Atenção</option>
+            <option value="VERMELHO">🔴 VERMELHO - Trava crédito</option>
+          </select>
+        </label>
+        <label>Crédito Travado (R$) <input id="for-travado" type="number" step="0.01"></label>
+        <label>Status
+          <select id="for-status">
+            <option>ATIVO</option>
+            <option>INATIVO</option>
+          </select>
+        </label>
+        <p id="msg-fornecedor"></p>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-cancelar-fornecedor" style="background:#6B7280">Cancelar</button>
+        <button id="btn-salvar-fornecedor" class="btn-novo">Salvar</button>
+      </div>
+    </div>
   </div>
 
   <script src="js/app.js"></script>
