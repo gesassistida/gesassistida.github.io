@@ -60,10 +60,17 @@ body{margin:0;font-family:Inter,Arial,sans-serif;background:#F3F5F7;color:#0F2A4
 button{background:#0F2A44;color:#fff;border:0;padding:10px 16px;border-radius:8px;cursor:pointer}
 input,select{display:block;width:100%;padding:12px;margin:6px 0 14px;border:1px solid #ddd;border-radius:10px}
 .table-wrap{overflow-x:auto}
-.grid{width:100%;border-collapse:collapse;font-size:13px;min-width:520px}
+.grid{width:100%;border-collapse:collapse;font-size:13px;min-width:600px}
 .grid th{background:#0F2A44;color:#fff;text-align:left;padding:10px}
 .grid td{padding:10px;border-bottom:1px solid #eee}
 .grid tr:nth-child(even) td{background:#F9FAFB}
+.acoes-wrap{position:relative;display:inline-block}
+.btn-acoes{background:#F3F5F7;color:#0F2A44;border:1px solid #ddd;padding:6px 12px;border-radius:8px;cursor:pointer;font-size:18px;line-height:1;font-weight:800}
+.menu-acoes{display:none;position:absolute;right:0;top:110%;background:#fff;border:1px solid #ddd;border-radius:10px;box-shadow:0 10px 25px rgba(0,0,0,.15);z-index:50;min-width:170px;overflow:hidden}
+.menu-acoes.menu-acoes-aberto{display:block}
+.menu-acoes button{display:block;width:100%;text-align:left;background:#fff;color:#0F2A44;border:0;padding:10px 12px;border-radius:0;cursor:pointer;font-size:13px}
+.menu-acoes button:hover{background:#F3F5F7}
+.menu-acoes button.perigo{color:#D32F2F}
 @media(max-width:768px){
   #app-conteudo{display:block}
   .sidebar{width:100%;position:relative;min-height:auto;padding:16px;overflow:visible}
