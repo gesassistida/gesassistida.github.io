@@ -1,11 +1,16 @@
-// GESASSISTIDA - GitHub Pages - FASE 1 COM LOGIN + BUSCA CNPJ + AVATAR TOPO
+// GESASSISTIDA - GitHub Pages - FASE 1 COM LOGIN + BUSCA CNPJ + AVATAR + FILIAIS + GRID
 const KEY = 'gesassistida_fase1';
 const KEY_USER = 'gesassistida_user';
 const fmt = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+function fmtCNPJ(cnpj) {
+  const s = String(cnpj || '').replace(/\D/g, '');
+  if (s.length === 14) return s.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
+  return cnpj;
+}
 function getState() {
   const d = localStorage.getItem(KEY);
   if (d) return JSON.parse(d);
-  return { empresa: null, usuarios: [], demo: false };
+  return { empresa: null, usuarios: [], demo: false, filiais: [] };
 }
 function saveState(s) { localStorage.setItem(KEY, JSON.stringify(s)); }
 function getUserLogado() {
@@ -88,10 +93,30 @@ function mostrar(tela) {
   document.getElementById('tela-' + tela).classList.remove('hidden');
   document.querySelector('[data-tela="' + tela + '"]').classList.add('active');
   if (tela === 'usuarios') listarUsuarios();
+  if (tela === 'empresa') { listarEmpresas(); listarFiliais(); }
 }
 function listarUsuarios() {
   const s = getState();
   document.getElementById('lista-usuarios').innerHTML = s.usuarios.map(u => '<p><b>' + u.nome + '</b> - ' + u.email + ' - ' + u.perfil + '</p>').join('') || '<p>Nenhum usuário ainda.</p>';
+}
+function listarEmpresas() {
+  const s = getState();
+  const tbody = document.getElementById('grid-empresas');
+  if (!s.empresa) { tbody.innerHTML = '<tr><td colspan="4">Nenhuma empresa cadastrada ainda.</td></tr>'; return; }
+  tbody.innerHTML = '<tr><td>' + (s.empresa.cnpjBase || '') + '</td><td><b>' + s.empresa.razaoSocial + '</b></td><td><span class="tag azul">MATRIZ</span></td><td>' + s.empresa.regime + '</td></tr>';
+}
+function listarFiliais() {
+  const s = getState();
+  const tbody = document.getElementById('grid-filiais');
+  if (!s.filiais || s.filiais.length === 0) { tbody.innerHTML = '<tr><td colspan="5">Nenhuma filial ainda. Cadastre acima.</td></tr>'; return; }
+  tbody.innerHTML = s.filiais.map((f, i) => '<tr><td>' + fmtCNPJ(f.cnpj) + '</td><td><b>' + f.nome + '</b></td><td>' + (f.responsavel || '-') + '</td><td><span class="tag verde">ATIVO</span></td><td><button onclick="excluirFilial(' + i + ')" style="background:#D32F2F;padding:6px 10px">Excluir</button></td></tr>').join('');
+}
+function excluirFilial(index) {
+  if (!confirm('Excluir esta filial?')) return;
+  const s = getState();
+  s.filiais.splice(index, 1);
+  saveState(s);
+  listarFiliais();
 }
 async function buscarCNPJ() {
   const input = document.getElementById('f-cnpj');
@@ -112,6 +137,22 @@ async function buscarCNPJ() {
     msg.innerText = 'Erro ao consultar Receita: ' + e.message;
   }
 }
+async function buscarCNPJFilial() {
+  const cnpj = document.getElementById('fil-cnpj').value.replace(/\D/g, '');
+  const msg = document.getElementById('msg-filial');
+  if (cnpj.length !== 14) { msg.innerText = 'Digite os 14 dígitos do CNPJ da filial.'; return; }
+  msg.innerText = 'Buscando filial na Receita...';
+  try {
+    const resp = await fetch('https://brasilapi.com.br/api/cnpj/v1/' + cnpj);
+    if (!resp.ok) { msg.innerText = 'CNPJ não encontrado na Receita.'; return; }
+    const d = await resp.json();
+    document.getElementById('fil-nome').value = d.nome_fantasia || d.razao_social;
+    document.getElementById('fil-situacao').innerText = '✅ ' + d.razao_social + ' - ' + d.descricao_situacao_cadastral + ' - ' + d.municipio + '/' + d.uf;
+    msg.innerText = 'Filial encontrada! Confira e clique em Adicionar Filial.';
+  } catch (e) {
+    msg.innerText = 'Erro: ' + e.message;
+  }
+}
 document.getElementById('btn-login').addEventListener('click', fazerLogin);
 const btnCriarAdmin = document.getElementById('btn-criar-admin');
 if (btnCriarAdmin) btnCriarAdmin.addEventListener('click', criarAdmin);
@@ -127,10 +168,27 @@ document.getElementById('btn-salvar-empresa').addEventListener('click', () => {
   s.empresa = { cnpjBase: document.getElementById('f-cnpj').value.replace(/\D/g, '').substring(0, 8), cnpjCompleto: document.getElementById('f-cnpj').value.replace(/\D/g, ''), razaoSocial: document.getElementById('f-razao').value, regime: document.getElementById('f-regime').value };
   saveState(s);
   document.getElementById('msg-empresa').innerText = 'Empresa salva! (LocalStorage - demo GitHub)';
+  listarEmpresas();
   carregarDashboard();
 });
 document.getElementById('btn-buscar-cnpj').addEventListener('click', buscarCNPJ);
 document.getElementById('f-cnpj').addEventListener('blur', buscarCNPJ);
+document.getElementById('btn-buscar-filial').addEventListener('click', buscarCNPJFilial);
+document.getElementById('fil-cnpj').addEventListener('blur', buscarCNPJFilial);
+document.getElementById('btn-salvar-filial').addEventListener('click', () => {
+  const s = getState();
+  if (!s.filiais) s.filiais = [];
+  const cnpj = document.getElementById('fil-cnpj').value.replace(/\D/g, '');
+  if (cnpj.length !== 14) { document.getElementById('msg-filial').innerText = 'Digite os 14 dígitos do CNPJ da filial.'; return; }
+  if (!document.getElementById('fil-nome').value) { document.getElementById('msg-filial').innerText = 'Preencha o nome da filial.'; return; }
+  s.filiais.push({ cnpj: cnpj, nome: document.getElementById('fil-nome').value, responsavel: document.getElementById('fil-responsavel').value });
+  saveState(s);
+  document.getElementById('msg-filial').innerText = 'Filial adicionada!';
+  document.getElementById('fil-cnpj').value = '';
+  document.getElementById('fil-nome').value = '';
+  document.getElementById('fil-responsavel').value = '';
+  listarFiliais();
+});
 document.getElementById('btn-salvar-usuario').addEventListener('click', async () => {
   const s = getState();
   const email = document.getElementById('u-email').value.toLowerCase().trim();
