@@ -15,6 +15,8 @@ body{margin:0;font-family:Inter,Arial,sans-serif;background:#F3F5F7;color:#0F2A4
 .btn-primary{background:#0F2A44;color:#fff;border:0;padding:14px 16px;border-radius:10px;cursor:pointer;width:100%;font-size:15px;font-weight:700}
 .btn-green{background:#1E9E62;color:#fff;border:0;padding:12px 16px;border-radius:8px;cursor:pointer;width:100%}
 .btn-danger{background:#D32F2F;color:#fff;border:0;padding:10px 16px;border-radius:8px;cursor:pointer;width:100%;margin-top:10px}
+.titulo-com-botao{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.btn-novo{background:#1E9E62;color:#fff;border:0;padding:10px 16px;border-radius:8px;cursor:pointer;font-weight:700;white-space:nowrap}
 #app-conteudo{display:flex}
 #app-conteudo.hidden{display:none}
 .sidebar{width:72px;background:#0F2A44;color:#fff;min-height:100vh;padding:20px 12px;position:fixed;z-index:100;overflow:hidden;white-space:nowrap;transition:width .25s ease;box-shadow:2px 0 12px rgba(0,0,0,.15)}
