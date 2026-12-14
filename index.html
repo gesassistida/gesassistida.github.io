@@ -1,25 +1,28 @@
 <!DOCTYPE html>
-<html>
+<html lang="pt-BR">
 <head>
-  <base target="_top">
+  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GESASSISTIDA</title>
-  <?!= include('Styles'); ?>
+  <meta name="theme-color" content="#0F2A44">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/gesassistida-192x192.png">
+  <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
 
   <div id="tela-login" class="login-wrapper">
     <div class="login-card">
-      <img src="https://raw.githubusercontent.com/gesassistida/gesassistida/main/icons/gesassistida-192x192.png" class="login-logo" alt="" onerror="this.style.display='none'">
+      <img src="icons/gesassistida-192x192.png" class="login-logo" alt="GESASSISTIDA">
       <div class="login-title">GES<span>ASSISTIDA</span></div>
       <div class="login-subtitle">Gestão Assistida da Reforma Tributária</div>
       <label>E-mail
-        <input id="login-email" type="email" placeholder="voce@suaempresa.com" autocomplete="email">
+        <input id="login-email" type="email" placeholder="voce@suaempresa.com">
       </label>
       <label>Senha
-        <input id="login-senha" type="password" placeholder="Sua senha" autocomplete="current-password">
+        <input id="login-senha" type="password" placeholder="Sua senha">
       </label>
-      <button onclick="fazerLogin()" class="btn-primary">Entrar →</button>
+      <button id="btn-login" class="btn-primary">Entrar →</button>
       <p id="login-msg" class="login-msg"></p>
       <div class="login-badge">🔒 Acesso restrito • CBS • Reforma Tributária</div>
     </div>
@@ -27,30 +30,34 @@
 
   <div id="app-conteudo" class="hidden">
     <aside class="sidebar">
-      <div class="logo"><img src="https://raw.githubusercontent.com/gesassistida/gesassistida/main/icons/gesassistida-192x192.png" alt="" onerror="this.style.display='none'"><span class="logo-text">GES<span>ASSISTIDA</span></span></div>
+      <div class="logo">
+        <img src="icons/gesassistida-192x192.png" alt="GESASSISTIDA">
+        <span class="logo-text">GES<span>ASSISTIDA</span></span>
+      </div>
       <div class="slogan sidebar-label">Sua empresa assistida na Reforma Tributária</div>
       <p id="user-logado" class="user-logado sidebar-label"></p>
       <nav>
-        <button class="menu-btn active" onclick="mostrar('dashboard')"><span class="menu-icon">📊</span><span class="menu-label">Dashboard</span></button>
-        <button class="menu-btn" onclick="mostrar('empresa')"><span class="menu-icon">🏢</span><span class="menu-label">Empresa</span></button>
-        <button class="menu-btn" onclick="mostrar('usuarios')"><span class="menu-icon">👥</span><span class="menu-label">Usuários</span></button>
-        <button class="menu-btn" onclick="mostrar('saude')"><span class="menu-icon">🩺</span><span class="menu-label">Saúde do Sistema</span></button>
+        <button class="menu-btn active" data-tela="dashboard"><span class="menu-icon">📊</span><span class="menu-label">Dashboard</span></button>
+        <button class="menu-btn" data-tela="empresa"><span class="menu-icon">🏢</span><span class="menu-label">Empresa</span></button>
+        <button class="menu-btn" data-tela="usuarios"><span class="menu-icon">👥</span><span class="menu-label">Usuários</span></button>
+        <button class="menu-btn" data-tela="saude"><span class="menu-icon">🩺</span><span class="menu-label">Saúde do Sistema</span></button>
       </nav>
       <div class="ambiente sidebar-label">AMBIENTE: PILOTO - DADOS FICTÍCIOS</div>
-      <button onclick="sair()" class="btn-danger sidebar-label">Sair</button>
+      <button id="btn-instalar" class="btn-instalar hidden sidebar-label">📲 Instalar App</button>
+      <button id="btn-sair" class="btn-danger sidebar-label">Sair</button>
     </aside>
 
     <main class="main">
       <header class="topbar">
         <h1 id="tituloEmpresa">GESASSISTIDA</h1>
         <div class="topbar-right">
-          <select id="competencia" onchange="carregarDashboard()">
+          <select id="competencia">
             <option>01/2027</option>
             <option>02/2027</option>
             <option>12/2026</option>
           </select>
-          <div class="user-top" onclick="sair()" title="Clique para sair">
-            <img id="avatar-top" class="avatar-top" src="" alt="" style="display:none" onerror="this.style.display='none';document.getElementById('avatar-inicial').style.display='flex'">
+          <div class="user-top" id="user-top-btn" title="Clique para sair">
+            <img id="avatar-top" class="avatar-top" src="" alt="" style="display:none">
             <div id="avatar-inicial" class="avatar-inicial">A</div>
             <div class="user-top-info">
               <b id="nome-top">Usuário</b>
@@ -70,20 +77,18 @@
         <div class="box">
           <h3>Resumo do mês</h3>
           <p id="resumo">Carregando...</p>
-          <button onclick="carregarDashboard()">🔄 Atualizar Dashboard</button>
+          <button id="btn-atualizar">🔄 Atualizar Dashboard</button>
+          <button id="btn-demo">✨ Carregar Dados Fictícios</button>
         </div>
-        <div class="box">
-          <h3>Fornecedores - Score</h3>
-          <div id="lista-fornecedores">Carregando...</div>
-        </div>
+        <div class="box"><h3>Fornecedores - Score</h3><div id="lista-fornecedores"></div></div>
       </section>
 
       <section id="tela-empresa" class="tela hidden">
         <h2>Cadastro da Empresa - Matriz</h2>
         <label>CNPJ Completo (14 dígitos)
-          <input id="f-cnpj" placeholder="12.345.678/0001-90" maxlength="18" onblur="buscarCNPJ()">
+          <input id="f-cnpj" placeholder="12.345.678/0001-90" maxlength="18">
         </label>
-        <button onclick="buscarCNPJ()">🔍 Buscar na Receita Federal</button>
+        <button id="btn-buscar-cnpj">🔍 Buscar na Receita Federal</button>
         <p id="f-situacao"></p>
         <label>Razão Social
           <input id="f-razao" placeholder="Preenchido automaticamente">
@@ -102,7 +107,7 @@
             <option>Simples Nacional</option>
           </select>
         </label>
-        <button onclick="salvarEmpresa()">Salvar Empresa</button>
+        <button id="btn-salvar-empresa">Salvar Empresa</button>
         <p id="msg-empresa"></p>
 
         <div class="box">
@@ -118,17 +123,17 @@
         <div class="box">
           <h3>🏪 Cadastro de Filial</h3>
           <label>CNPJ da Filial (14 dígitos)
-            <input id="fil-cnpj" placeholder="12.345.678/0002-00" maxlength="18" onblur="buscarCNPJFilial()">
+            <input id="fil-cnpj" placeholder="12.345.678/0002-00" maxlength="18">
           </label>
-          <button onclick="buscarCNPJFilial()">🔍 Buscar Filial na Receita</button>
+          <button id="btn-buscar-filial">🔍 Buscar Filial na Receita</button>
           <p id="fil-situacao"></p>
           <label>Nome da Filial
-            <input id="fil-nome" placeholder="Ex: FILIAL CENTRO - Preenchido pela Receita">
+            <input id="fil-nome" placeholder="Ex: FILIAL CENTRO">
           </label>
           <label>Responsável
             <input id="fil-responsavel" placeholder="Nome do responsável pela filial">
           </label>
-          <button onclick="salvarFilial()">+ Adicionar Filial</button>
+          <button id="btn-salvar-filial">+ Adicionar Filial</button>
           <p id="msg-filial"></p>
         </div>
 
@@ -146,13 +151,17 @@
       <section id="tela-usuarios" class="tela hidden">
         <div class="titulo-com-botao">
           <h2>Usuários</h2>
-          <button onclick="toggleFormUsuario()" class="btn-novo">+ Novo Usuário</button>
+          <button id="btn-novo-usuario" class="btn-novo">+ Novo Usuário</button>
         </div>
 
         <div id="form-usuario" class="box hidden">
           <h3>Novo Usuário</h3>
-          <label>E-mail <input id="u-email" placeholder="financeiro@suaempresa.com"></label>
-          <label>Nome <input id="u-nome"></label>
+          <label>E-mail
+            <input id="u-email" placeholder="financeiro@suaempresa.com">
+          </label>
+          <label>Nome
+            <input id="u-nome">
+          </label>
           <label>Perfil
             <select id="u-perfil">
               <option>ADMIN</option>
@@ -162,9 +171,11 @@
               <option>LEITURA</option>
             </select>
           </label>
-          <label>Senha inicial <input id="u-senha" type="password" placeholder="Senha do novo usuário - deixe em branco para definir no primeiro acesso"></label>
-          <button onclick="salvarUsuario()">Salvar Usuário</button>
-          <button onclick="toggleFormUsuario()" style="background:#6B7280">Cancelar</button>
+          <label>Senha inicial
+            <input id="u-senha" type="password" placeholder="Senha do novo usuário">
+          </label>
+          <button id="btn-salvar-usuario">Salvar Usuário</button>
+          <button id="btn-cancelar-usuario" style="background:#6B7280">Cancelar</button>
           <p id="msg-usuario"></p>
         </div>
 
@@ -181,12 +192,12 @@
 
       <section id="tela-saude" class="tela hidden">
         <h2>Saúde do Sistema</h2>
-        <button onclick="verificarSaude()">Verificar Saúde</button>
+        <button id="btn-saude">Verificar Saúde</button>
         <div id="saude-result"></div>
       </section>
     </main>
   </div>
 
-  <?!= include('Scripts'); ?>
+  <script src="js/app.js"></script>
 </body>
 </html>
