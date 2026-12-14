@@ -48,13 +48,23 @@
     </aside>
 
     <main class="main">
-      <header>
+      <header class="topbar">
         <h1 id="tituloEmpresa">GESASSISTIDA</h1>
-        <select id="competencia">
-          <option>01/2027</option>
-          <option>02/2027</option>
-          <option>12/2026</option>
-        </select>
+        <div class="topbar-right">
+          <select id="competencia">
+            <option>01/2027</option>
+            <option>02/2027</option>
+            <option>12/2026</option>
+          </select>
+          <div class="user-top" id="user-top-btn" title="Clique para sair">
+            <img id="avatar-top" class="avatar-top" src="" alt="" style="display:none">
+            <div id="avatar-inicial" class="avatar-inicial">A</div>
+            <div class="user-top-info">
+              <b id="nome-top">Usuário</b>
+              <small id="perfil-top">Perfil</small>
+            </div>
+          </div>
+        </div>
       </header>
 
       <section id="tela-dashboard" class="tela">
