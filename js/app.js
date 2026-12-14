@@ -1,10 +1,13 @@
-// GESASSISTIDA - GitHub Pages - FASE 1 COM LOGIN + BUSCA CNPJ + AVATAR + FILIAIS + GRID USUARIOS + BOTAO NOVO
+// GESASSISTIDA - GitHub - GRID ÚNICA Empresas+Filiais + Grid Usuários + AÇÕES ⋮
 const KEY = 'gesassistida_fase1';
 const KEY_USER = 'gesassistida_user';
 const fmt = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+let editandoEmpresaIdx = null;
+let editandoUsuarioIdx = null;
 function fmtCNPJ(cnpj) {
   const s = String(cnpj || '').replace(/\D/g, '');
   if (s.length === 14) return s.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
+  if (s.length === 8) return s + ' / BASE';
   return cnpj;
 }
 function getState() {
@@ -93,48 +96,140 @@ function mostrar(tela) {
   document.getElementById('tela-' + tela).classList.remove('hidden');
   document.querySelector('[data-tela="' + tela + '"]').classList.add('active');
   if (tela === 'usuarios') listarUsuarios();
-  if (tela === 'empresa') { listarEmpresas(); listarFiliais(); }
+  if (tela === 'empresa') listarEmpresas();
 }
+function fecharTodosMenus() {
+  document.querySelectorAll('.menu-acoes-aberto').forEach(m => m.classList.remove('menu-acoes-aberto'));
+}
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('.acoes-wrap')) fecharTodosMenus();
+});
+function toggleMenuAcoes(btn) {
+  const wrap = btn.closest('.acoes-wrap');
+  const jaAberto = wrap.querySelector('.menu-acoes').classList.contains('menu-acoes-aberto');
+  fecharTodosMenus();
+  if (!jaAberto) wrap.querySelector('.menu-acoes').classList.add('menu-acoes-aberto');
+}
+// EMPRESA + FILIAL GRID ÚNICA
+function toggleResponsavel() {
+  const tipo = document.getElementById('f-tipo').value;
+  document.getElementById('campo-responsavel').classList.toggle('hidden', tipo !== 'FILIAL');
+}
+function novoEmpresaFilial() {
+  editandoEmpresaIdx = null;
+  document.getElementById('titulo-form-empresa').innerText = 'Nova Empresa / Filial';
+  document.getElementById('f-tipo').value = 'MATRIZ';
+  document.getElementById('f-cnpj').value = '';
+  document.getElementById('f-razao').value = '';
+  document.getElementById('f-fantasia').value = '';
+  document.getElementById('f-municipio').value = '';
+  document.getElementById('fil-responsavel').value = '';
+  toggleResponsavel();
+  document.getElementById('form-empresa').classList.remove('hidden');
+  document.getElementById('f-cnpj').focus();
+}
+function listarEmpresas() {
+  const s = getState();
+  const lista = [];
+  if (s.empresa) lista.push({ key: 'empresa', idx: -1, cnpj: s.empresa.cnpjCompleto || s.empresa.cnpjBase, nome: s.empresa.razaoSocial, tipo: 'MATRIZ', responsavel: '-', status: 'ATIVO' });
+  (s.filiais || []).forEach((f, i) => lista.push({ key: 'filial', idx: i, cnpj: f.cnpj, nome: f.nome, tipo: 'FILIAL', responsavel: f.responsavel || '-', status: f.status || 'ATIVO' }));
+  const tbody = document.getElementById('grid-empresas');
+  if (lista.length === 0) { tbody.innerHTML = '<tr><td colspan="6">Nenhuma empresa ainda. Clique em + Novo.</td></tr>'; return; }
+  tbody.innerHTML = lista.map(item => {
+    const tagTipo = item.tipo === 'MATRIZ' ? 'azul' : 'verde';
+    const tagStatus = item.status === 'ATIVO' ? 'verde' : 'vermelho';
+    return '<tr><td>' + fmtCNPJ(item.cnpj) + '</td><td><b>' + item.nome + '</b></td><td><span class="tag ' + tagTipo + '">' + item.tipo + '</span></td><td>' + item.responsavel + '</td><td><span class="tag ' + tagStatus + '">' + item.status + '</span></td><td><div class="acoes-wrap"><button class="btn-acoes" onclick="toggleMenuAcoes(this)">⋮</button><div class="menu-acoes"><button onclick="editarEmpresaFilial(\'' + item.key + '\',' + item.idx + ')">✏️ Editar</button><button onclick="alterarEmpresaFilial(\'' + item.key + '\',' + item.idx + ')">🔄 Alterar Registro</button><button class="perigo" onclick="excluirEmpresaFilial(\'' + item.key + '\',' + item.idx + ')">🗑️ Excluir</button></div></div></td></tr>';
+  }).join('');
+}
+function editarEmpresaFilial(key, idx) {
+  fecharTodosMenus();
+  const s = getState();
+  editandoEmpresaIdx = { key: key, idx: idx };
+  if (key === 'empresa') {
+    document.getElementById('titulo-form-empresa').innerText = 'Editar Matriz - ' + s.empresa.razaoSocial;
+    document.getElementById('f-tipo').value = 'MATRIZ';
+    document.getElementById('f-cnpj').value = s.empresa.cnpjCompleto || '';
+    document.getElementById('f-razao').value = s.empresa.razaoSocial;
+    document.getElementById('f-regime').value = s.empresa.regime;
+  } else {
+    const f = s.filiais[idx];
+    document.getElementById('titulo-form-empresa').innerText = 'Editar Filial - ' + f.nome;
+    document.getElementById('f-tipo').value = 'FILIAL';
+    document.getElementById('f-cnpj').value = f.cnpj;
+    document.getElementById('f-razao').value = f.nome;
+    document.getElementById('fil-responsavel').value = f.responsavel || '';
+  }
+  toggleResponsavel();
+  document.getElementById('form-empresa').classList.remove('hidden');
+}
+function alterarEmpresaFilial(key, idx) {
+  fecharTodosMenus();
+  const s = getState();
+  if (key === 'empresa') { alert('Matriz não pode ser inativada por aqui. Edite a matriz.'); return; }
+  s.filiais[idx].status = s.filiais[idx].status === 'ATIVO' ? 'INATIVO' : 'ATIVO';
+  saveState(s);
+  listarEmpresas();
+}
+function excluirEmpresaFilial(key, idx) {
+  fecharTodosMenus();
+  if (!confirm('Excluir este registro?')) return;
+  const s = getState();
+  if (key === 'empresa') { s.empresa = null; } else { s.filiais.splice(idx, 1); }
+  saveState(s);
+  listarEmpresas();
+  carregarDashboard();
+}
+// USUARIOS GRID + AÇÕES
 function toggleFormUsuario() {
   const form = document.getElementById('form-usuario');
+  const abrindo = form.classList.contains('hidden');
+  if (abrindo) {
+    editandoUsuarioIdx = null;
+    document.getElementById('titulo-form-usuario').innerText = 'Novo Usuário';
+    document.getElementById('u-email').value = '';
+    document.getElementById('u-nome').value = '';
+    document.getElementById('u-senha').value = '';
+  }
   form.classList.toggle('hidden');
   if (!form.classList.contains('hidden')) document.getElementById('u-email').focus();
 }
 function listarUsuarios() {
   const s = getState();
   const tbody = document.getElementById('grid-usuarios');
-  if (!s.usuarios || s.usuarios.length === 0) { tbody.innerHTML = '<tr><td colspan="5">Nenhum usuário ainda. Clique em + Novo Usuário.</td></tr>'; return; }
+  if (!s.usuarios || s.usuarios.length === 0) { tbody.innerHTML = '<tr><td colspan="5">Nenhum usuário ainda. Clique em + Novo.</td></tr>'; return; }
   tbody.innerHTML = s.usuarios.map((u, i) => {
     const cor = u.perfil === 'ADMIN' ? 'azul' : u.perfil === 'FINANCEIRO' ? 'verde' : 'amarelo';
-    return '<tr><td><b>' + u.nome + '</b></td><td>' + u.email + '</td><td><span class="tag ' + cor + '">' + u.perfil + '</span></td><td><span class="tag verde">ATIVO</span></td><td><button onclick="excluirUsuario(' + i + ')" style="background:#D32F2F;padding:6px 10px">Excluir</button></td></tr>';
+    const status = u.status || 'ATIVO';
+    const tagStatus = status === 'ATIVO' ? 'verde' : 'vermelho';
+    return '<tr><td><b>' + u.nome + '</b></td><td>' + u.email + '</td><td><span class="tag ' + cor + '">' + u.perfil + '</span></td><td><span class="tag ' + tagStatus + '">' + status + '</span></td><td><div class="acoes-wrap"><button class="btn-acoes" onclick="toggleMenuAcoes(this)">⋮</button><div class="menu-acoes"><button onclick="editarUsuario(' + i + ')">✏️ Editar</button><button onclick="alterarUsuario(' + i + ')">🔄 Alterar Registro</button><button class="perigo" onclick="excluirUsuario(' + i + ')">🗑️ Excluir</button></div></div></td></tr>';
   }).join('');
 }
-function excluirUsuario(index) {
-  if (!confirm('Excluir este usuário?')) return;
+function editarUsuario(i) {
+  fecharTodosMenus();
   const s = getState();
-  if (s.usuarios[index].perfil === 'ADMIN' && s.usuarios.filter(u => u.perfil === 'ADMIN').length <= 1) { alert('Não pode excluir o último ADMIN.'); return; }
-  s.usuarios.splice(index, 1);
+  const u = s.usuarios[i];
+  editandoUsuarioIdx = i;
+  document.getElementById('titulo-form-usuario').innerText = 'Editar Usuário - ' + u.nome;
+  document.getElementById('u-email').value = u.email;
+  document.getElementById('u-nome').value = u.nome;
+  document.getElementById('u-perfil').value = u.perfil;
+  document.getElementById('form-usuario').classList.remove('hidden');
+}
+function alterarUsuario(i) {
+  fecharTodosMenus();
+  const s = getState();
+  s.usuarios[i].status = (s.usuarios[i].status || 'ATIVO') === 'ATIVO' ? 'INATIVO' : 'ATIVO';
   saveState(s);
   listarUsuarios();
 }
-function listarEmpresas() {
+function excluirUsuario(i) {
+  fecharTodosMenus();
+  if (!confirm('Excluir este usuário?')) return;
   const s = getState();
-  const tbody = document.getElementById('grid-empresas');
-  if (!s.empresa) { tbody.innerHTML = '<tr><td colspan="4">Nenhuma empresa cadastrada ainda.</td></tr>'; return; }
-  tbody.innerHTML = '<tr><td>' + (s.empresa.cnpjBase || '') + '</td><td><b>' + s.empresa.razaoSocial + '</b></td><td><span class="tag azul">MATRIZ</span></td><td>' + s.empresa.regime + '</td></tr>';
-}
-function listarFiliais() {
-  const s = getState();
-  const tbody = document.getElementById('grid-filiais');
-  if (!s.filiais || s.filiais.length === 0) { tbody.innerHTML = '<tr><td colspan="5">Nenhuma filial ainda. Cadastre acima.</td></tr>'; return; }
-  tbody.innerHTML = s.filiais.map((f, i) => '<tr><td>' + fmtCNPJ(f.cnpj) + '</td><td><b>' + f.nome + '</b></td><td>' + (f.responsavel || '-') + '</td><td><span class="tag verde">ATIVO</span></td><td><button onclick="excluirFilial(' + i + ')" style="background:#D32F2F;padding:6px 10px">Excluir</button></td></tr>').join('');
-}
-function excluirFilial(index) {
-  if (!confirm('Excluir esta filial?')) return;
-  const s = getState();
-  s.filiais.splice(index, 1);
+  if (s.usuarios[i].perfil === 'ADMIN' && s.usuarios.filter(u => u.perfil === 'ADMIN').length <= 1) { alert('Não pode excluir o último ADMIN.'); return; }
+  s.usuarios.splice(i, 1);
   saveState(s);
-  listarFiliais();
+  listarUsuarios();
 }
 async function buscarCNPJ() {
   const input = document.getElementById('f-cnpj');
@@ -150,25 +245,9 @@ async function buscarCNPJ() {
     document.getElementById('f-fantasia').value = d.nome_fantasia || '';
     document.getElementById('f-municipio').value = (d.municipio || '') + ' / ' + (d.uf || '');
     document.getElementById('f-situacao').innerText = '✅ ' + d.razao_social + ' - ' + d.descricao_situacao_cadastral + ' - ' + d.porte;
-    msg.innerText = 'Dados encontrados na Receita! Confira e clique em Salvar Empresa.';
+    msg.innerText = 'Dados encontrados na Receita! Confira e clique em Salvar.';
   } catch (e) {
     msg.innerText = 'Erro ao consultar Receita: ' + e.message;
-  }
-}
-async function buscarCNPJFilial() {
-  const cnpj = document.getElementById('fil-cnpj').value.replace(/\D/g, '');
-  const msg = document.getElementById('msg-filial');
-  if (cnpj.length !== 14) { msg.innerText = 'Digite os 14 dígitos do CNPJ da filial.'; return; }
-  msg.innerText = 'Buscando filial na Receita...';
-  try {
-    const resp = await fetch('https://brasilapi.com.br/api/cnpj/v1/' + cnpj);
-    if (!resp.ok) { msg.innerText = 'CNPJ não encontrado na Receita.'; return; }
-    const d = await resp.json();
-    document.getElementById('fil-nome').value = d.nome_fantasia || d.razao_social;
-    document.getElementById('fil-situacao').innerText = '✅ ' + d.razao_social + ' - ' + d.descricao_situacao_cadastral + ' - ' + d.municipio + '/' + d.uf;
-    msg.innerText = 'Filial encontrada! Confira e clique em Adicionar Filial.';
-  } catch (e) {
-    msg.innerText = 'Erro: ' + e.message;
   }
 }
 document.getElementById('btn-login').addEventListener('click', fazerLogin);
@@ -181,32 +260,32 @@ document.querySelectorAll('.menu-btn').forEach(b => b.addEventListener('click', 
 document.getElementById('btn-atualizar').addEventListener('click', carregarDashboard);
 document.getElementById('competencia').addEventListener('change', carregarDashboard);
 document.getElementById('btn-demo').addEventListener('click', () => { const s = getState(); s.demo = true; saveState(s); carregarDashboard(); });
+document.getElementById('btn-novo-empresa').addEventListener('click', novoEmpresaFilial);
+document.getElementById('btn-cancelar-empresa').addEventListener('click', () => { document.getElementById('form-empresa').classList.add('hidden'); editandoEmpresaIdx = null; });
+document.getElementById('f-tipo').addEventListener('change', toggleResponsavel);
 document.getElementById('btn-salvar-empresa').addEventListener('click', () => {
   const s = getState();
-  s.empresa = { cnpjBase: document.getElementById('f-cnpj').value.replace(/\D/g, '').substring(0, 8), cnpjCompleto: document.getElementById('f-cnpj').value.replace(/\D/g, ''), razaoSocial: document.getElementById('f-razao').value, regime: document.getElementById('f-regime').value };
+  const tipo = document.getElementById('f-tipo').value;
+  if (tipo === 'MATRIZ') {
+    s.empresa = { cnpjBase: document.getElementById('f-cnpj').value.replace(/\D/g, '').substring(0, 8), cnpjCompleto: document.getElementById('f-cnpj').value.replace(/\D/g, ''), razaoSocial: document.getElementById('f-razao').value, regime: document.getElementById('f-regime').value };
+  } else {
+    if (!s.filiais) s.filiais = [];
+    const dados = { cnpj: document.getElementById('f-cnpj').value.replace(/\D/g, ''), nome: document.getElementById('f-razao').value, responsavel: document.getElementById('fil-responsavel').value, status: 'ATIVO' };
+    if (editandoEmpresaIdx && editandoEmpresaIdx.key === 'filial') {
+      s.filiais[editandoEmpresaIdx.idx] = { ...s.filiais[editandoEmpresaIdx.idx], ...dados };
+    } else {
+      s.filiais.push(dados);
+    }
+  }
   saveState(s);
-  document.getElementById('msg-empresa').innerText = 'Empresa salva! (LocalStorage - demo GitHub)';
+  document.getElementById('msg-empresa').innerText = 'Salvo!';
+  document.getElementById('form-empresa').classList.add('hidden');
+  editandoEmpresaIdx = null;
   listarEmpresas();
   carregarDashboard();
 });
 document.getElementById('btn-buscar-cnpj').addEventListener('click', buscarCNPJ);
 document.getElementById('f-cnpj').addEventListener('blur', buscarCNPJ);
-document.getElementById('btn-buscar-filial').addEventListener('click', buscarCNPJFilial);
-document.getElementById('fil-cnpj').addEventListener('blur', buscarCNPJFilial);
-document.getElementById('btn-salvar-filial').addEventListener('click', () => {
-  const s = getState();
-  if (!s.filiais) s.filiais = [];
-  const cnpj = document.getElementById('fil-cnpj').value.replace(/\D/g, '');
-  if (cnpj.length !== 14) { document.getElementById('msg-filial').innerText = 'Digite os 14 dígitos do CNPJ da filial.'; return; }
-  if (!document.getElementById('fil-nome').value) { document.getElementById('msg-filial').innerText = 'Preencha o nome da filial.'; return; }
-  s.filiais.push({ cnpj: cnpj, nome: document.getElementById('fil-nome').value, responsavel: document.getElementById('fil-responsavel').value });
-  saveState(s);
-  document.getElementById('msg-filial').innerText = 'Filial adicionada!';
-  document.getElementById('fil-cnpj').value = '';
-  document.getElementById('fil-nome').value = '';
-  document.getElementById('fil-responsavel').value = '';
-  listarFiliais();
-});
 document.getElementById('btn-novo-usuario').addEventListener('click', toggleFormUsuario);
 document.getElementById('btn-cancelar-usuario').addEventListener('click', toggleFormUsuario);
 document.getElementById('btn-salvar-usuario').addEventListener('click', async () => {
@@ -216,12 +295,16 @@ document.getElementById('btn-salvar-usuario').addEventListener('click', async ()
   if (!email || !nome) { document.getElementById('msg-usuario').innerText = 'Preencha e-mail e nome.'; return; }
   const senha = document.getElementById('u-senha').value || '123456';
   const hash = await hashSenha(senha);
-  s.usuarios.push({ email, nome, perfil: document.getElementById('u-perfil').value, senhaHash: hash });
+  const dados = { email, nome, perfil: document.getElementById('u-perfil').value, senhaHash: hash, status: 'ATIVO' };
+  if (editandoUsuarioIdx !== null) {
+    s.usuarios[editandoUsuarioIdx] = { ...s.usuarios[editandoUsuarioIdx], ...dados };
+  } else {
+    s.usuarios.push(dados);
+  }
   saveState(s);
   document.getElementById('msg-usuario').innerText = 'Usuário salvo!';
-  document.getElementById('u-email').value = '';
-  document.getElementById('u-nome').value = '';
   document.getElementById('form-usuario').classList.add('hidden');
+  editandoUsuarioIdx = null;
   listarUsuarios();
 });
 document.getElementById('btn-saude').addEventListener('click', () => {
