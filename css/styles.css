@@ -17,17 +17,25 @@ body{margin:0;font-family:Inter,Arial,sans-serif;background:#F3F5F7;color:#0F2A4
 .btn-danger{background:#D32F2F;color:#fff;border:0;padding:10px 16px;border-radius:8px;cursor:pointer;width:100%;margin-top:10px}
 #app-conteudo{display:flex}
 #app-conteudo.hidden{display:none}
-.sidebar{width:260px;background:#0F2A44;color:#fff;min-height:100vh;padding:20px;position:fixed}
-.logo{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:800}
-.logo img{width:32px;height:32px;border-radius:8px;object-fit:cover}
+.sidebar{width:72px;background:#0F2A44;color:#fff;min-height:100vh;padding:20px 12px;position:fixed;z-index:100;overflow:hidden;white-space:nowrap;transition:width .25s ease;box-shadow:2px 0 12px rgba(0,0,0,.15)}
+.sidebar:hover{width:260px;padding:20px}
+.sidebar .logo{font-size:22px;font-weight:800;display:flex;align-items:center;gap:10px}
+.sidebar .logo img{width:36px;height:36px;border-radius:8px;object-fit:cover;flex-shrink:0}
+.sidebar .logo .logo-text{opacity:0;transition:opacity .2s}
+.sidebar:hover .logo .logo-text{opacity:1}
 .logo span{color:#4DA3FF}
 .slogan{font-size:12px;opacity:.8;margin:6px 0 14px}
 .user-logado{font-size:12px;background:#1A3A5A;padding:8px;border-radius:8px}
-.menu-btn{display:block;width:100%;text-align:left;background:transparent;border:0;color:#fff;padding:12px;border-radius:8px;cursor:pointer;margin-bottom:6px}
+.menu-btn{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:transparent;border:0;color:#fff;padding:12px;border-radius:8px;cursor:pointer;margin-bottom:6px;white-space:nowrap}
 .menu-btn.active,.menu-btn:hover{background:#1A3A5A}
-.ambiente{margin-top:20px;font-size:11px;background:#F2A900;color:#0F2A44;padding:8px;border-radius:6px;text-align:center;font-weight:700}
+.menu-icon{font-size:18px;flex-shrink:0;width:24px;text-align:center}
+.menu-label{opacity:0;transition:opacity .2s}
+.sidebar:hover .menu-label{opacity:1}
+.sidebar-label{opacity:0;transition:opacity .2s}
+.sidebar:hover .sidebar-label{opacity:1}
+.ambiente{margin-top:20px;font-size:11px;background:#F2A900;color:#0F2A44;padding:8px;border-radius:6px;text-align:center;font-weight:700;white-space:normal}
 .btn-instalar{margin-top:12px;width:100%;background:#4DA3FF;color:#0F2A44;font-weight:700;border:0;padding:10px;border-radius:8px;cursor:pointer}
-.main{margin-left:260px;flex:1;padding:24px}
+.main{margin-left:72px;flex:1;padding:24px;transition:margin-left .25s ease}
 .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .topbar-right{display:flex;align-items:center;gap:12px}
 .user-top{display:flex;align-items:center;gap:10px;background:#fff;padding:6px 12px 6px 6px;border-radius:30px;box-shadow:0 2px 8px rgba(0,0,0,.08);cursor:pointer;white-space:nowrap}
@@ -51,7 +59,9 @@ button{background:#0F2A44;color:#fff;border:0;padding:10px 16px;border-radius:8p
 input,select{display:block;width:100%;padding:12px;margin:6px 0 14px;border:1px solid #ddd;border-radius:10px}
 @media(max-width:768px){
   #app-conteudo{display:block}
-  .sidebar{width:100%;position:relative;min-height:auto}
+  .sidebar{width:100%;position:relative;min-height:auto;padding:16px;overflow:visible}
+  .sidebar:hover{width:100%}
+  .sidebar .logo .logo-text,.menu-label,.sidebar-label{opacity:1}
   .main{margin-left:0}
   .user-top-info{display:none}
   .topbar{flex-wrap:wrap}
