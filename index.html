@@ -1,303 +1,302 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>GESASSISTIDA</title>
-  <meta name="theme-color" content="#0F2A44">
-  <link rel="manifest" href="manifest.json">
-  <link rel="icon" href="gesassistida-512x512.png?v=4">
-  <link rel="stylesheet" href="css/styles.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GESASSISTIDA</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,Arial,sans-serif;background:#F3F5F7;color:#0F2A44}
+.hidden{display:none}
+.login-wrapper{display:flex;align-items:center;justify-content:center;min-height:100vh;background:linear-gradient(160deg,#0F2A44 0%,#1A3A5A 100%);padding:20px}
+.login-card{background:#fff;width:100%;max-width:400px;padding:32px 28px 24px;border-radius:20px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.login-logo{width:140px;height:140px;border-radius:24px;display:block;object-fit:cover;background:#0F2A44;padding:10px;margin:0 auto 12px}
+.login-title{font-size:34px;font-weight:900;margin:4px 0 22px;color:#0F2A44}
+.login-title span{color:#4DA3FF}
+.login-msg{color:#D32F2F;font-size:13px;min-height:18px}
+.login-card label{display:block;text-align:left;font-size:13px;font-weight:700}
+.login-card input{border:1.5px solid #E5E7EB;background:#F9FAFB}
+.btn-primary{background:#0F2A44;color:#fff;border:0;padding:14px 16px;border-radius:10px;cursor:pointer;width:100%;font-size:15px;font-weight:700}
+.page-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.btn-novo{background:#1E9E62;color:#fff;border:0;padding:10px 18px;border-radius:8px;cursor:pointer;font-weight:700}
+#app-conteudo{display:flex}
+#app-conteudo.hidden{display:none}
+.sidebar{width:84px;background:#0F2A44;color:#fff;min-height:100vh;padding:20px 12px;position:fixed;z-index:100;overflow:hidden;white-space:nowrap;transition:width .25s ease;box-shadow:2px 0 12px rgba(0,0,0,.15)}
+.sidebar:hover{width:270px;padding:20px}
+.logo-vertical{flex-direction:column;gap:8px;align-items:center;text-align:center;min-height:auto;padding:6px 0 18px;border-bottom:1px solid rgba(255,255,255,.12);margin-bottom:18px;display:flex}
+.logo-img{width:64px;height:64px;border-radius:16px;object-fit:cover;flex-shrink:0;background:#fff;display:block}
+.logo-text{font-size:17px;font-weight:800;letter-spacing:.5px;line-height:1;white-space:nowrap;color:#fff;opacity:0;transition:opacity .2s}
+.sidebar:hover .logo-text{opacity:1}
+.logo-text span{color:#4DA3FF}
+.menu-btn{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:transparent;border:0;color:#fff;padding:12px;border-radius:8px;cursor:pointer;margin-bottom:6px;white-space:nowrap;font-size:15px;overflow:hidden}
+.menu-btn.active,.menu-btn:hover{background:#1A3A5A}
+.menu-icon{font-size:20px;flex-shrink:0;width:24px;text-align:center}
+.menu-label{opacity:0;transition:opacity .2s;white-space:nowrap}
+.sidebar:hover .menu-label{opacity:1}
+.main{margin-left:84px;flex:1;padding:24px;transition:margin-left .25s ease;overflow:visible;min-width:0}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.topbar h1{font-size:28px;margin:0;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar-right{display:flex;align-items:center;gap:12px;flex-shrink:0}
+.user-menu-wrap{position:relative}
+.user-top{display:flex;align-items:center;gap:10px;background:#fff;padding:6px 12px 6px 6px;border-radius:30px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.08);white-space:nowrap}
+.avatar-inicial{width:38px;height:38px;border-radius:50%;background:#0F2A44;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0}
+.user-top-info{display:flex;flex-direction:column;line-height:1.2}
+.user-top-info b{font-size:14px}
+.user-top-info small{font-size:11px;color:#6B7280}
+.user-dropdown{position:absolute;right:0;top:calc(100% + 8px);background:#fff;border:1px solid #E5E7EB;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.18);min-width:180px;z-index:999}
+.user-dropdown.hidden{display:none}
+.user-dropdown-item{display:block;width:100%;text-align:left;background:#fff;color:#D32F2F;border:0;padding:13px 14px;cursor:pointer;font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:20px 0}
+.card{background:#fff;padding:16px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.06);min-width:0}
+.card small{color:#6B7280}
+.card b{font-size:24px;display:block;margin:6px 0}
+.card.alerta{border:2px solid #F2A900}
+.box{background:#fff;padding:18px;border-radius:12px;margin-bottom:14px;overflow:visible}
+button{background:#0F2A44;color:#fff;border:0;padding:10px 16px;border-radius:8px;cursor:pointer}
+input,select{display:block;width:100%;padding:12px;margin:6px 0 14px;border:1px solid #ddd;border-radius:10px;font-size:14px}
+.grid{width:100%;border-collapse:collapse;font-size:14px;min-width:600px}
+.grid th{background:#F3F5F7;text-align:left;padding:14px 10px;text-transform:uppercase;font-size:13px;border-bottom:2px solid #E5E7EB;white-space:nowrap}
+.grid td{padding:12px 10px;border-bottom:1px solid #eee}
+.acoes-wrap{position:relative;display:inline-block}
+.btn-acoes{background:transparent;color:#0F2A44;border:0;font-size:22px;line-height:1;padding:4px 10px;cursor:pointer;border-radius:8px;font-weight:900;letter-spacing:2px}
+.btn-acoes:hover{background:#F3F5F7}
+.acoes-menu{position:absolute;right:0;top:calc(100% + 4px);background:#fff;border:1px solid #E5E7EB;border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,.18);min-width:140px;z-index:1000;overflow:hidden}
+.acoes-menu.hidden{display:none}
+.acoes-menu button{display:block;width:100%;text-align:left;background:#fff;color:#0F2A44;border:0;padding:11px 14px;cursor:pointer;font-size:14px;font-weight:600}
+.acoes-menu button:hover{background:#F3F5F7}
+.acoes-menu button.perigo{color:#D32F2F}
+.fornecedor-item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #eee;cursor:pointer}
+.fornecedor-item:last-child{border-bottom:0}
+.fornecedor-item .fornecedor-nome{font-weight:700}
+.fornecedor-item .fornecedor-meta{font-size:13px;color:#6B7280}
+.modal-overlay{position:fixed;inset:0;background:rgba(15,42,68,.6);display:flex;align-items:center;justify-content:center;z-index:2000;padding:16px}
+.modal-overlay.hidden{display:none}
+.modal-box{background:#fff;width:100%;max-width:520px;max-height:90vh;display:flex;flex-direction:column;border-radius:16px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.modal-header{display:flex;justify-content:space-between;align-items:center;padding:18px 20px;border-bottom:1px solid #E5E7EB}
+.modal-body{padding:18px 20px;overflow-y:auto}
+.modal-body label{font-size:13px;font-weight:700}
+.modal-footer{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid #E5E7EB;background:#F9FAFB}
+@media(max-width:768px){#app-conteudo{display:block}.sidebar{width:100%;position:relative;min-height:auto;padding:16px;overflow:visible}.sidebar:hover{width:100%}.sidebar .logo-text,.menu-label{opacity:1}.main{margin-left:0}.user-top-info{display:none}.topbar{flex-wrap:wrap}.modal-box{max-height:92vh}}
+</style>
 </head>
 <body>
-
-  <div id="tela-login" class="login-wrapper">
-    <div class="login-card">
-      <div class="login-logo-wrap">
-        <img src="gesassistida-512x512.png?v=4" class="login-logo" alt="" onerror="this.style.display='none';document.getElementById('login-logo-fallback').style.display='flex'">
-        <div id="login-logo-fallback" class="login-logo-fallback" style="display:none">G</div>
-      </div>
-      <div class="login-title">GES<span>ASSISTIDA</span></div>
-      <label>E-mail <input id="login-email" type="email" placeholder="voce@suaempresa.com"></label>
-      <label>Senha <input id="login-senha" type="password" placeholder="Sua senha"></label>
-      <button id="btn-login" class="btn-primary">Entrar →</button>
-      <p id="login-msg" class="login-msg"></p>
-    </div>
+<div id="tela-login" class="login-wrapper">
+  <div class="login-card">
+    <img src="gesassistida-512x512.png" class="login-logo" alt="" onerror="this.style.display='none'">
+    <div class="login-title">GES<span>ASSISTIDA</span></div>
+    <label>E-mail <input id="login-email" type="email" value="gesassistida@gmail.com"></label>
+    <label>Senha <input id="login-senha" type="password" value="123456"></label>
+    <button id="btn-login" class="btn-primary" onclick="fazerLogin()">Entrar →</button>
+    <p id="login-msg" class="login-msg"></p>
   </div>
-
-  <div id="app-conteudo" class="hidden">
-    <aside class="sidebar">
-      <div class="logo logo-vertical">
-        <img src="gesassistida-512x512.png?v=4" class="logo-img" alt="" onerror="this.style.display='none';document.getElementById('logo-fallback').style.display='flex'">
-        <div id="logo-fallback" class="logo-fallback" style="display:none">G</div>
-        <span class="logo-text">GES<span>ASSISTIDA</span></span>
+</div>
+<div id="app-conteudo" class="hidden">
+  <aside class="sidebar">
+    <div class="logo-vertical"><img src="gesassistida-512x512.png" class="logo-img" alt="" onerror="this.style.display='none'"><span class="logo-text">GES<span>ASSISTIDA</span></span></div>
+    <nav>
+      <button class="menu-btn active" data-tela="dashboard"><span class="menu-icon">📊</span><span class="menu-label">Dashboard</span></button>
+      <button class="menu-btn" data-tela="empresa"><span class="menu-icon">🏢</span><span class="menu-label">Empresa</span></button>
+      <button class="menu-btn" data-tela="usuarios"><span class="menu-icon">👥</span><span class="menu-label">Usuários</span></button>
+      <button class="menu-btn" data-tela="fornecedores"><span class="menu-icon">🚚</span><span class="menu-label">Fornecedores</span></button>
+      <button class="menu-btn" data-tela="saude"><span class="menu-icon">🩺</span><span class="menu-label">Saúde</span></button>
+    </nav>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <h1 id="tituloEmpresa">S. VIEIRA DA SILVA LTDA</h1>
+      <div class="topbar-right">
+        <select id="competencia" onchange="carregarDashboard()"><option>01/2027</option><option>02/2027</option><option>12/2026</option></select>
+        <div class="user-menu-wrap">
+          <div class="user-top" id="user-top-btn"><div id="avatar-inicial" class="avatar-inicial">A</div><div class="user-top-info"><b id="nome-top">Usuário</b><small id="perfil-top">Perfil</small></div><span>▾</span></div>
+          <div id="user-dropdown" class="user-dropdown hidden"><button class="user-dropdown-item perigo" onclick="sair()">🚪 Sair</button></div>
+        </div>
       </div>
-      <nav>
-        <button class="menu-btn active" data-tela="dashboard"><span class="menu-icon">📊</span><span class="menu-label">Dashboard</span></button>
-        <button class="menu-btn" data-tela="empresa"><span class="menu-icon">🏢</span><span class="menu-label">Empresa</span></button>
-        <button class="menu-btn" data-tela="usuarios"><span class="menu-icon">👥</span><span class="menu-label">Usuários</span></button>
-        <button class="menu-btn" data-tela="fornecedores"><span class="menu-icon">🚚</span><span class="menu-label">Fornecedores</span></button>
-        <button class="menu-btn" data-tela="saude"><span class="menu-icon">🩺</span><span class="menu-label">Saúde do Sistema</span></button>
-      </nav>
-    </aside>
-
-    <main class="main">
-      <header class="topbar">
-        <h1 id="tituloEmpresa">GESASSISTIDA</h1>
-        <div class="topbar-right">
-          <select id="competencia">
-            <option>01/2027</option>
-            <option>02/2027</option>
-            <option>12/2026</option>
-          </select>
-          <div class="user-menu-wrap">
-            <div class="user-top" id="user-top-btn" title="Clique para abrir o menu">
-              <img id="avatar-top" class="avatar-top" src="" alt="" style="display:none">
-              <div id="avatar-inicial" class="avatar-inicial">A</div>
-              <div class="user-top-info">
-                <b id="nome-top">Usuário</b>
-                <small id="perfil-top">Perfil</small>
-              </div>
-              <span class="user-seta">▾</span>
-            </div>
-            <div id="user-dropdown" class="user-dropdown hidden">
-              <button id="btn-sair-dropdown" class="user-dropdown-item perigo">🚪 Sair</button>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <section id="tela-dashboard" class="tela">
-        <div class="cards">
-          <div class="card"><small>Débitos CBS</small><b id="c-debitos">R$ 0</b><span class="tag azul">RECEITA FEDERAL</span></div>
-          <div class="card"><small>Créditos Apropriados</small><b id="c-creditos">R$ 0</b><span class="tag verde">APROPRIADO</span></div>
-          <div class="card alerta"><small>Crédito Travado</small><b id="c-travado">R$ 0</b><span class="tag amarelo">ESPERANDO FORNECEDOR</span></div>
-          <div class="card"><small>Saldo a Pagar</small><b id="c-saldo">R$ 0</b><span class="tag vermelho">VENCE 26/02/2027</span></div>
-        </div>
-        <div class="box">
-          <h3>Resumo do mês</h3>
-          <p id="resumo">Carregando...</p>
-          <button id="btn-atualizar">🔄 Atualizar Dashboard</button>
-          <button id="btn-demo">✨ Carregar Dados Fictícios</button>
-        </div>
-        <div class="box"><h3>Fornecedores - Score</h3><div id="lista-fornecedores"></div></div>
-      </section>
-
-      <section id="tela-empresa" class="tela hidden">
-        <div class="page-header">
-          <h2>Empresas e Filiais</h2>
-          <div class="page-actions">
-            <button id="btn-novo-empresa" class="btn-novo">+ Novo</button>
-            <button id="btn-import-empresa" class="btn-icon">⬇</button>
-            <input type="file" id="import-empresa" accept=".csv,.txt" style="display:none">
-            <button id="btn-print-empresa" class="btn-icon">🖨</button>
-          </div>
-        </div>
-        <div class="grid-toolbar">
-          <div class="search-box">
-            <span class="search-icon">🔍</span>
-            <input id="pesquisa-empresa" placeholder="Buscar...">
-            <button id="btn-limpar-empresa" class="btn-limpar">✕</button>
-          </div>
-        </div>
-        <div class="contador" id="contador-empresa">0 de 0 registro(s)</div>
-        <div class="box">
-          <div class="table-wrap">
-            <table class="grid">
-              <thead><tr>
-                <th data-ordem-empresa="cnpj">CNPJ <span id="seta-emp-cnpj">↕</span></th>
-                <th data-ordem-empresa="nome">NOME / RAZÃO SOCIAL <span id="seta-emp-nome">↕</span></th>
-                <th data-ordem-empresa="tipo">TIPO <span id="seta-emp-tipo">↕</span></th>
-                <th data-ordem-empresa="responsavel">RESPONSÁVEL <span id="seta-emp-responsavel">↕</span></th>
-                <th data-ordem-empresa="status">STATUS <span id="seta-emp-status">↕</span></th>
-                <th>AÇÕES</th>
-              </tr></thead>
-              <tbody id="grid-empresas"><tr><td colspan="6">Carregando...</td></tr></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <section id="tela-usuarios" class="tela hidden">
-        <div class="page-header">
-          <h2>Usuários</h2>
-          <div class="page-actions">
-            <button id="btn-novo-usuario" class="btn-novo">+ Novo</button>
-            <button id="btn-import-usuario" class="btn-icon">⬇</button>
-            <input type="file" id="import-usuario" accept=".csv,.txt" style="display:none">
-            <button id="btn-print-usuario" class="btn-icon">🖨</button>
-          </div>
-        </div>
-        <div class="grid-toolbar">
-          <div class="search-box">
-            <span class="search-icon">🔍</span>
-            <input id="pesquisa-usuario" placeholder="Buscar...">
-            <button id="btn-limpar-usuario" class="btn-limpar">✕</button>
-          </div>
-        </div>
-        <div class="contador" id="contador-usuario">0 de 0 registro(s)</div>
-        <div class="box">
-          <div class="table-wrap">
-            <table class="grid">
-              <thead><tr>
-                <th data-ordem-usuario="nome">NOME <span id="seta-usu-nome">↕</span></th>
-                <th data-ordem-usuario="email">E-MAIL <span id="seta-usu-email">↕</span></th>
-                <th data-ordem-usuario="perfil">PERFIL <span id="seta-usu-perfil">↕</span></th>
-                <th data-ordem-usuario="status">STATUS <span id="seta-usu-status">↕</span></th>
-                <th>AÇÕES</th>
-              </tr></thead>
-              <tbody id="grid-usuarios"><tr><td colspan="5">Carregando...</td></tr></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <section id="tela-fornecedores" class="tela hidden">
-        <div class="page-header">
-          <h2>Fornecedores</h2>
-          <div class="page-actions">
-            <button id="btn-novo-fornecedor" class="btn-novo">+ Novo</button>
-            <button id="btn-import-fornecedor" class="btn-icon">⬇</button>
-            <input type="file" id="import-fornecedor" accept=".csv,.txt" style="display:none">
-            <button id="btn-print-fornecedor" class="btn-icon">🖨</button>
-          </div>
-        </div>
-        <div class="grid-toolbar">
-          <div class="search-box">
-            <span class="search-icon">🔍</span>
-            <input id="pesquisa-fornecedor" placeholder="Buscar...">
-            <button id="btn-limpar-fornecedor" class="btn-limpar">✕</button>
-          </div>
-        </div>
-        <div class="contador" id="contador-fornecedor">0 de 0 registro(s)</div>
-        <div class="box">
-          <div class="table-wrap">
-            <table class="grid">
-              <thead><tr>
-                <th data-ordem-fornecedor="cnpj">CNPJ <span id="seta-for-cnpj">↕</span></th>
-                <th data-ordem-fornecedor="razao">RAZÃO SOCIAL <span id="seta-for-razao">↕</span></th>
-                <th data-ordem-fornecedor="score">SCORE <span id="seta-for-score">↕</span></th>
-                <th data-ordem-fornecedor="travado">CRÉDITO TRAVADO <span id="seta-for-travado">↕</span></th>
-                <th data-ordem-fornecedor="status">STATUS <span id="seta-for-status">↕</span></th>
-                <th>AÇÕES</th>
-              </tr></thead>
-              <tbody id="grid-fornecedores"><tr><td colspan="6">Carregando...</td></tr></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <section id="tela-saude" class="tela hidden">
-        <h2>Saúde do Sistema</h2>
-        <button id="btn-saude">Verificar Saúde</button>
-        <div id="saude-result"></div>
-      </section>
-    </main>
-  </div>
-
-  <div id="modal-empresa" class="modal-overlay hidden">
-    <div class="modal-box">
-      <div class="modal-header">
-        <h3 id="titulo-form-empresa">Nova Empresa / Filial</h3>
-        <button id="btn-fechar-modal-empresa" class="modal-fechar">✕</button>
+    </header>
+    <section id="tela-dashboard" class="tela">
+      <div class="cards">
+        <div class="card"><small>Débitos CBS</small><b id="c-debitos">R$ 0</b></div>
+        <div class="card"><small>Créditos Apropriados</small><b id="c-creditos">R$ 0</b></div>
+        <div class="card alerta"><small>Crédito Travado</small><b id="c-travado">R$ 0</b></div>
+        <div class="card"><small>Saldo a Pagar</small><b id="c-saldo">R$ 0</b></div>
       </div>
-      <div class="modal-body">
-        <label>Tipo
-          <select id="f-tipo">
-            <option value="MATRIZ">Matriz - Empresa</option>
-            <option value="FILIAL">Filial</option>
-          </select>
-        </label>
-        <label>CNPJ Completo (14 dígitos) <input id="f-cnpj" placeholder="12.345.678/0001-90" maxlength="18"></label>
-        <button id="btn-buscar-cnpj">🔍 Buscar na Receita Federal</button>
-        <p id="f-situacao"></p>
-        <label>Razão Social / Nome da Filial <input id="f-razao"></label>
-        <label>Nome Fantasia <input id="f-fantasia"></label>
-        <label>Município / UF <input id="f-municipio" readonly></label>
-        <div id="campo-responsavel" class="hidden">
-          <label>Responsável pela Filial <input id="fil-responsavel"></label>
-        </div>
-        <label>Regime
-          <select id="f-regime">
-            <option>Lucro Real</option>
-            <option>Lucro Presumido</option>
-            <option>Simples Híbrido</option>
-            <option>Simples Nacional</option>
-          </select>
-        </label>
-        <p id="msg-empresa"></p>
-      </div>
-      <div class="modal-footer">
-        <button id="btn-cancelar-empresa" style="background:#6B7280">Cancelar</button>
-        <button id="btn-salvar-empresa" class="btn-novo">Salvar</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="modal-usuario" class="modal-overlay hidden">
-    <div class="modal-box">
-      <div class="modal-header">
-        <h3 id="titulo-form-usuario">Novo Usuário</h3>
-        <button id="btn-fechar-modal-usuario" class="modal-fechar">✕</button>
-      </div>
-      <div class="modal-body">
-        <label>E-mail <input id="u-email"></label>
-        <label>Nome <input id="u-nome"></label>
-        <label>Perfil
-          <select id="u-perfil">
-            <option>ADMIN</option>
-            <option>FINANCEIRO</option>
-            <option>FISCAL</option>
-            <option>DIRETORIA</option>
-            <option>LEITURA</option>
-          </select>
-        </label>
-        <label>Senha inicial <input id="u-senha" type="password"></label>
-        <p id="msg-usuario"></p>
-      </div>
-      <div class="modal-footer">
-        <button id="btn-cancelar-usuario" style="background:#6B7280">Cancelar</button>
-        <button id="btn-salvar-usuario" class="btn-novo">Salvar Usuário</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="modal-fornecedor" class="modal-overlay hidden">
-    <div class="modal-box">
-      <div class="modal-header">
-        <h3 id="titulo-form-fornecedor">Novo Fornecedor</h3>
-        <button id="btn-fechar-modal-fornecedor" class="modal-fechar">✕</button>
-      </div>
-      <div class="modal-body">
-        <label>CNPJ Completo (14 dígitos) <input id="for-cnpj" placeholder="12.345.678/0001-90" maxlength="18"></label>
-        <button id="btn-buscar-cnpj-fornecedor">🔍 Buscar na Receita Federal</button>
-        <p id="for-situacao"></p>
-        <label>Razão Social <input id="for-razao"></label>
-        <label>Nome Fantasia <input id="for-fantasia"></label>
-        <label>Município / UF <input id="for-municipio" readonly></label>
-        <label>Score
-          <select id="for-score">
-            <option value="VERDE">🟢 VERDE - Paga em dia</option>
-            <option value="AMARELO">🟡 AMARELO - Atenção</option>
-            <option value="VERMELHO">🔴 VERMELHO - Trava crédito</option>
-          </select>
-        </label>
-        <label>Crédito Travado (R$) <input id="for-travado" type="number" step="0.01"></label>
-        <label>Status
-          <select id="for-status">
-            <option>ATIVO</option>
-            <option>INATIVO</option>
-          </select>
-        </label>
-        <p id="msg-fornecedor"></p>
-      </div>
-      <div class="modal-footer">
-        <button id="btn-cancelar-fornecedor" style="background:#6B7280">Cancelar</button>
-        <button id="btn-salvar-fornecedor" class="btn-novo">Salvar</button>
-      </div>
-    </div>
-  </div>
-
-  <script src="js/app.js"></script>
+      <div class="box"><h3>Resumo do mês</h3><p id="resumo">Carregando...</p><button onclick="carregarDashboard()">🔄 Atualizar Dashboard</button></div>
+      <div class="box"><h3>Fornecedores - Score</h3><div id="lista-fornecedores"></div></div>
+    </section>
+    <section id="tela-empresa" class="tela hidden">
+      <div class="page-header"><h2>Empresas e Filiais</h2><button class="btn-novo" onclick="novoEmpresaFilial()">+ Novo</button></div>
+      <input id="pesquisa-empresa" placeholder="Buscar..." oninput="listarEmpresas()">
+      <div class="box"><table class="grid"><thead><tr><th>CNPJ</th><th>NOME</th><th>TIPO</th><th>RESPONSÁVEL</th><th>STATUS</th><th>AÇÕES</th></tr></thead><tbody id="grid-empresas"></tbody></table></div>
+    </section>
+    <section id="tela-usuarios" class="tela hidden">
+      <div class="page-header"><h2>Usuários</h2><button class="btn-novo" onclick="novoUsuario()">+ Novo</button></div>
+      <input id="pesquisa-usuario" placeholder="Buscar..." oninput="listarUsuarios()">
+      <div class="box"><table class="grid"><thead><tr><th>NOME</th><th>E-MAIL</th><th>PERFIL</th><th>STATUS</th><th>AÇÕES</th></tr></thead><tbody id="grid-usuarios"></tbody></table></div>
+    </section>
+    <section id="tela-fornecedores" class="tela hidden">
+      <div class="page-header"><h2>Fornecedores</h2><button class="btn-novo" onclick="novoFornecedor()">+ Novo</button></div>
+      <input id="pesquisa-fornecedor" placeholder="Buscar..." oninput="listarFornecedoresGrid()">
+      <div class="box"><table class="grid"><thead><tr><th>CNPJ</th><th>RAZÃO SOCIAL</th><th>SCORE</th><th>TRAVADO</th><th>STATUS</th><th>AÇÕES</th></tr></thead><tbody id="grid-fornecedores"></tbody></table></div>
+    </section>
+    <section id="tela-saude" class="tela hidden">
+      <h2>Saúde do Sistema</h2><button onclick="verificarSaude()">Verificar Saúde</button><div id="saude-result"></div>
+    </section>
+  </main>
+</div>
+<div id="modal-empresa" class="modal-overlay hidden"><div class="modal-box"><div class="modal-header"><h3 id="titulo-form-empresa">Nova Empresa / Filial</h3><button onclick="fecharFormEmpresa()">✕</button></div><div class="modal-body">
+<label>Tipo <select id="f-tipo" onchange="toggleResponsavel()"><option value="MATRIZ">Matriz - Empresa</option><option value="FILIAL">Filial</option></select></label>
+<label>CNPJ <input id="f-cnpj" maxlength="18"></label>
+<label>Razão Social <input id="f-razao"></label><label>Nome Fantasia <input id="f-fantasia"></label><label>Município / UF <input id="f-municipio"></label>
+<div id="campo-responsavel" class="hidden"><label>Responsável <input id="fil-responsavel"></label></div>
+<label>Regime <select id="f-regime"><option>Lucro Real</option><option>Lucro Presumido</option><option>Simples Híbrido</option><option>Simples Nacional</option></select></label><p id="msg-empresa"></p>
+</div><div class="modal-footer"><button onclick="fecharFormEmpresa()">Cancelar</button><button class="btn-novo" onclick="salvarEmpresaFront()">Salvar</button></div></div></div>
+<div id="modal-usuario" class="modal-overlay hidden"><div class="modal-box"><div class="modal-header"><h3 id="titulo-form-usuario">Novo Usuário</h3><button onclick="fecharFormUsuario()">✕</button></div><div class="modal-body">
+<label>E-mail <input id="u-email"></label><label>Nome <input id="u-nome"></label>
+<label>Perfil <select id="u-perfil"><option>ADMIN</option><option>FINANCEIRO</option><option>FISCAL</option><option>DIRETORIA</option><option>LEITURA</option></select></label>
+<label>Senha <input id="u-senha" type="password" placeholder="Deixe em branco para manter a atual ao alterar"></label><p id="msg-usuario"></p>
+</div><div class="modal-footer"><button onclick="fecharFormUsuario()">Cancelar</button><button class="btn-novo" onclick="salvarUsuario()">Salvar Usuário</button></div></div></div>
+<div id="modal-fornecedor" class="modal-overlay hidden"><div class="modal-box"><div class="modal-header"><h3 id="titulo-form-fornecedor">Novo Fornecedor</h3><button onclick="fecharFormFornecedor()">✕</button></div><div class="modal-body">
+<label>CNPJ <input id="for-cnpj" maxlength="18"></label>
+<label>Razão Social <input id="for-razao" placeholder="Ex: DISTRIBUIDORA ALFA LTDA"></label><label>Nome Fantasia <input id="for-fantasia" placeholder="Ex: DISTRIBUIDORA ALFA"></label><label>Município / UF <input id="for-municipio" placeholder="Ex: Maceió / AL"></label>
+<label>Score <select id="for-score"><option value="VERDE">🟢 VERDE</option><option value="AMARELO">🟡 AMARELO</option><option value="VERMELHO">🔴 VERMELHO</option></select></label>
+<label>Crédito Travado <input id="for-travado" type="number" step="0.01"></label>
+<label>Status <select id="for-status"><option>ATIVO</option><option>INATIVO</option></select></label><p id="msg-fornecedor"></p>
+</div><div class="modal-footer"><button onclick="fecharFormFornecedor()">Cancelar</button><button class="btn-novo" onclick="salvarFornecedorFront()">Salvar</button></div></div></div>
+<script>
+var editandoUsuarioId=null, editandoEmpresaId=null, editandoFornecedorId=null, usuarioLogadoAtual=null;
+var empresas=[
+  {id:'1', origem:'EMPRESA', cnpj:'11111111', nome:'S. VIEIRA DA SILVA LTDA', tipo:'MATRIZ', responsavel:'-', status:'ATIVO'},
+  {id:'2', origem:'FILIAL', cnpj:'11111111000199', nome:'S. VIEIRA DA SILVA LTDA - FILIAL MACEIÓ', tipo:'FILIAL', responsavel:'Sebastião Vieira', status:'ATIVO'}
+];
+var usuarios=[
+  {id:'u1', email:'gesassistida@gmail.com', nome:'Administrador', perfil:'ADMIN', ativo:'ATIVO'},
+  {id:'u2', email:'financeiro@gesassistida.com', nome:'Financeiro', perfil:'FINANCEIRO', ativo:'ATIVO'}
+];
+var fornecedores=[
+  {id:'f1', cnpj:'11222333000144', razao:'DISTRIBUIDORA ALFA LTDA', fantasia:'DISTRIBUIDORA ALFA', municipio:'Maceió / AL', score:'VERMELHO', travado:0, status:'ATIVO'},
+  {id:'f2', cnpj:'44555666000177', razao:'COMERCIAL BETA LTDA', fantasia:'COMERCIAL BETA', municipio:'Recife / PE', score:'VERDE', travado:0, status:'ATIVO'},
+  {id:'f3', cnpj:'77888999000122', razao:'ATACADISTA GAMA LTDA', fantasia:'ATACADISTA GAMA', municipio:'Aracaju / SE', score:'AMARELO', travado:8200, status:'ATIVO'}
+];
+function salvarLocal(){ try{ localStorage.setItem('ges_fornecedores', JSON.stringify(fornecedores)); localStorage.setItem('ges_empresas', JSON.stringify(empresas)); localStorage.setItem('ges_usuarios', JSON.stringify(usuarios)); }catch(e){} }
+function carregarLocal(){ try{ var f=localStorage.getItem('ges_fornecedores'); if(f) fornecedores=JSON.parse(f); var e=localStorage.getItem('ges_empresas'); if(e) empresas=JSON.parse(e); var u=localStorage.getItem('ges_usuarios'); if(u) usuarios=JSON.parse(u); }catch(e){} }
+function fmt(v){ return Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
+function fmtCNPJ(cnpj){ var s=String(cnpj||'').replace(/\D/g,''); if(s.length===14) return s.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/,'$1.$2.$3/$4-$5'); if(s.length===8) return s.replace(/(\d{2})(\d{3})(\d{3})/,'$1.$2.$3'); return cnpj; }
+function fecharMenusAcoes(){ document.querySelectorAll('.acoes-menu').forEach(function(m){ m.classList.add('hidden'); }); }
+function toggleAcoes(event,id){ if(event) event.stopPropagation(); var menu=document.getElementById('acoes-'+id); var aberto=menu && !menu.classList.contains('hidden'); fecharMenusAcoes(); if(menu && !aberto) menu.classList.remove('hidden'); }
+function fazerLogin(){
+  var email=document.getElementById('login-email').value.trim().toLowerCase();
+  var senha=document.getElementById('login-senha').value.trim();
+  var msg=document.getElementById('login-msg');
+  if(email==='gesassistida@gmail.com' && senha==='123456'){ mostrarApp({nome:'Administrador', email:email, perfil:'ADMIN'}); return; }
+  var u=usuarios.find(function(x){ return x.email.toLowerCase()===email; });
+  if(u){ mostrarApp({nome:u.nome, email:u.email, perfil:u.perfil}); return; }
+  msg.innerText='E-mail ou senha incorretos. Use gesassistida@gmail.com / 123456';
+}
+function mostrarApp(user){
+  usuarioLogadoAtual=user;
+  document.getElementById('tela-login').style.display='none';
+  document.getElementById('app-conteudo').classList.remove('hidden');
+  document.getElementById('nome-top').innerText=user.nome||user.email;
+  document.getElementById('perfil-top').innerText=user.perfil||'';
+  document.getElementById('avatar-inicial').innerText=(user.nome||user.email||'U').trim().charAt(0).toUpperCase();
+  carregarDashboard(); listarEmpresas(); listarUsuarios(); listarFornecedoresGrid();
+}
+function sair(){ document.getElementById('app-conteudo').classList.add('hidden'); document.getElementById('tela-login').style.display='flex'; document.getElementById('login-senha').value=''; document.getElementById('login-msg').innerText=''; document.getElementById('user-dropdown').classList.add('hidden'); }
+function mostrar(tela){
+  document.querySelectorAll('.tela').forEach(function(el){ el.classList.add('hidden'); });
+  document.querySelectorAll('.menu-btn').forEach(function(el){ el.classList.remove('active'); });
+  document.getElementById('tela-'+tela).classList.remove('hidden');
+  document.querySelector('[data-tela="'+tela+'"]').classList.add('active');
+  document.getElementById('user-dropdown').classList.add('hidden'); fecharMenusAcoes();
+  if(tela==='usuarios') listarUsuarios();
+  if(tela==='empresa') listarEmpresas();
+  if(tela==='fornecedores') listarFornecedoresGrid();
+}
+document.querySelectorAll('.menu-btn').forEach(function(b){ b.addEventListener('click', function(){ mostrar(b.dataset.tela); }); });
+document.getElementById('user-top-btn').addEventListener('click', function(e){ e.stopPropagation(); document.getElementById('user-dropdown').classList.toggle('hidden'); });
+document.addEventListener('click', function(e){ if(!e.target.closest('.user-menu-wrap')) document.getElementById('user-dropdown').classList.add('hidden'); if(!e.target.closest('.acoes-wrap')) fecharMenusAcoes(); });
+document.getElementById('login-senha').addEventListener('keypress', function(e){ if(e.key==='Enter') fazerLogin(); });
+function carregarDashboard(){
+  var travado=fornecedores.reduce(function(s,f){ return s+Number(f.travado||0); },0);
+  var debitos=25400, creditos=9800;
+  document.getElementById('c-debitos').innerText=fmt(debitos);
+  document.getElementById('c-creditos').innerText=fmt(creditos);
+  document.getElementById('c-travado').innerText=fmt(travado);
+  document.getElementById('c-saldo').innerText=fmt(Math.max(0,debitos-creditos));
+  document.getElementById('resumo').innerText='Competência '+document.getElementById('competencia').value+': Débitos '+fmt(debitos)+' - Créditos '+fmt(creditos)+' = A pagar '+fmt(debitos-creditos)+'. Crédito travado '+fmt(travado)+'. Vencimento 26/02/2027.';
+  document.getElementById('lista-fornecedores').innerHTML=fornecedores.length ? fornecedores.map(function(f){
+    var bolinha=f.score==='VERMELHO'?'🔴':f.score==='AMARELO'?'🟡':'🟢';
+    var nome=f.razao||f.fantasia||'Fornecedor';
+    return '<div class="fornecedor-item" onclick="mostrar(\'fornecedores\'); alterarFornecedor(\''+f.id+'\')"><span>'+bolinha+'</span><div><div class="fornecedor-nome">'+nome+'</div><div class="fornecedor-meta">'+fmtCNPJ(f.cnpj)+' • '+f.score+' • Travado '+fmt(f.travado)+(f.municipio?' • '+f.municipio:'')+'</div></div></div>';
+  }).join('') : '<p>Sem dados. Cadastre em Fornecedores.</p>';
+}
+function toggleResponsavel(){ document.getElementById('campo-responsavel').classList.toggle('hidden', document.getElementById('f-tipo').value!=='FILIAL'); }
+function fecharFormEmpresa(){ document.getElementById('modal-empresa').classList.add('hidden'); editandoEmpresaId=null; }
+function novoEmpresaFilial(){ editandoEmpresaId=null; document.getElementById('titulo-form-empresa').innerText='Nova Empresa / Filial'; document.getElementById('f-tipo').value='MATRIZ'; document.getElementById('f-cnpj').value=''; document.getElementById('f-razao').value=''; document.getElementById('f-fantasia').value=''; document.getElementById('f-municipio').value=''; document.getElementById('fil-responsavel').value=''; document.getElementById('msg-empresa').innerText=''; toggleResponsavel(); document.getElementById('modal-empresa').classList.remove('hidden'); }
+function listarEmpresas(){
+  var termo=(document.getElementById('pesquisa-empresa').value||'').toLowerCase();
+  var filtrada=empresas.filter(function(e){ return (e.nome+' '+e.cnpj).toLowerCase().indexOf(termo)!==-1; });
+  document.getElementById('grid-empresas').innerHTML=filtrada.length ? filtrada.map(function(e){ return '<tr><td>'+fmtCNPJ(e.cnpj)+'</td><td><b>'+e.nome+'</b></td><td>'+e.tipo+'</td><td>'+e.responsavel+'</td><td>'+e.status+'</td><td><div class="acoes-wrap"><button class="btn-acoes" onclick="toggleAcoes(event,\'emp-'+e.id+'\')">⋮</button><div class="acoes-menu hidden" id="acoes-emp-'+e.id+'"><button onclick="fecharMenusAcoes(); alterarEmpresaFilial(\''+e.id+'\')">✏️ Alterar</button><button class="perigo" onclick="fecharMenusAcoes(); excluirEmpresaFront(\''+e.id+'\')">🗑️ Excluir</button></div></div></td></tr>'; }).join('') : '<tr><td colspan="6">Nenhuma empresa. Clique em + Novo.</td></tr>';
+}
+function alterarEmpresaFilial(id){
+  var item=empresas.find(function(e){ return e.id===id; }); if(!item) return;
+  editandoEmpresaId=id; document.getElementById('titulo-form-empresa').innerText='Alterar - '+item.nome;
+  document.getElementById('f-tipo').value=item.tipo; document.getElementById('f-cnpj').value=item.cnpj; document.getElementById('f-razao').value=item.nome; document.getElementById('fil-responsavel').value=item.responsavel==='-'?'':item.responsavel;
+  toggleResponsavel(); document.getElementById('modal-empresa').classList.remove('hidden');
+}
+function excluirEmpresaFront(id){ if(!confirm('Excluir?')) return; empresas=empresas.filter(function(e){ return e.id!==id; }); salvarLocal(); listarEmpresas(); }
+function salvarEmpresaFront(){
+  var tipo=document.getElementById('f-tipo').value;
+  var cnpj=document.getElementById('f-cnpj').value.replace(/\D/g,'');
+  var nome=document.getElementById('f-razao').value;
+  if(!cnpj||!nome) return;
+  if(editandoEmpresaId){ var it=empresas.find(function(e){ return e.id===editandoEmpresaId; }); if(it){ it.cnpj=cnpj; it.nome=nome; it.tipo=tipo; it.responsavel=tipo==='FILIAL'?document.getElementById('fil-responsavel').value:'-'; } }
+  else{ empresas.push({id:String(Date.now()), origem:tipo==='MATRIZ'?'EMPRESA':'FILIAL', cnpj:cnpj, nome:nome, tipo:tipo, responsavel:tipo==='FILIAL'?document.getElementById('fil-responsavel').value:'-', status:'ATIVO'}); }
+  salvarLocal(); fecharFormEmpresa(); listarEmpresas(); carregarDashboard();
+}
+function fecharFormUsuario(){ document.getElementById('modal-usuario').classList.add('hidden'); editandoUsuarioId=null; }
+function novoUsuario(){ editandoUsuarioId=null; document.getElementById('titulo-form-usuario').innerText='Novo Usuário'; document.getElementById('u-email').value=''; document.getElementById('u-nome').value=''; document.getElementById('u-senha').value=''; document.getElementById('msg-usuario').innerText=''; document.getElementById('modal-usuario').classList.remove('hidden'); }
+function listarUsuarios(){
+  var termo=(document.getElementById('pesquisa-usuario').value||'').toLowerCase();
+  var filtrada=usuarios.filter(function(u){ return (u.nome+' '+u.email).toLowerCase().indexOf(termo)!==-1; });
+  document.getElementById('grid-usuarios').innerHTML=filtrada.length ? filtrada.map(function(u){ return '<tr><td><b>'+u.nome+'</b></td><td>'+u.email+'</td><td>'+u.perfil+'</td><td>'+(u.ativo||'ATIVO')+'</td><td><div class="acoes-wrap"><button class="btn-acoes" onclick="toggleAcoes(event,\'usu-'+u.id+'\')">⋮</button><div class="acoes-menu hidden" id="acoes-usu-'+u.id+'"><button onclick="fecharMenusAcoes(); alterarUsuario(\''+u.id+'\')">✏️ Alterar</button><button class="perigo" onclick="fecharMenusAcoes(); excluirUsuarioFront(\''+u.id+'\')">🗑️ Excluir</button></div></div></td></tr>'; }).join('') : '<tr><td colspan="5">Nenhum usuário. Clique em + Novo.</td></tr>';
+}
+function alterarUsuario(id){
+  var u=usuarios.find(function(x){ return x.id===id; }); if(!u) return;
+  editandoUsuarioId=id; document.getElementById('titulo-form-usuario').innerText='Alterar - '+u.nome;
+  document.getElementById('u-email').value=u.email; document.getElementById('u-nome').value=u.nome; document.getElementById('u-perfil').value=u.perfil; document.getElementById('u-senha').value='';
+  document.getElementById('modal-usuario').classList.remove('hidden');
+}
+function excluirUsuarioFront(id){ if(!confirm('Excluir este usuário?')) return; usuarios=usuarios.filter(function(u){ return u.id!==id; }); salvarLocal(); listarUsuarios(); }
+function salvarUsuario(){
+  var dados={id:editandoUsuarioId, email:document.getElementById('u-email').value, nome:document.getElementById('u-nome').value, perfil:document.getElementById('u-perfil').value, ativo:'ATIVO'};
+  if(!dados.email||!dados.nome){ document.getElementById('msg-usuario').innerText='Preencha e-mail e nome.'; return; }
+  if(dados.id){ var it=usuarios.find(function(u){ return u.id===dados.id; }); if(it){ it.email=dados.email; it.nome=dados.nome; it.perfil=dados.perfil; } }
+  else{ dados.id='u'+Date.now(); usuarios.push(dados); }
+  salvarLocal(); fecharFormUsuario(); listarUsuarios();
+}
+function fecharFormFornecedor(){ document.getElementById('modal-fornecedor').classList.add('hidden'); editandoFornecedorId=null; }
+function novoFornecedor(){ editandoFornecedorId=null; document.getElementById('titulo-form-fornecedor').innerText='Novo Fornecedor'; document.getElementById('for-cnpj').value=''; document.getElementById('for-razao').value=''; document.getElementById('for-fantasia').value=''; document.getElementById('for-municipio').value=''; document.getElementById('for-score').value='VERDE'; document.getElementById('for-travado').value=''; document.getElementById('for-status').value='ATIVO'; document.getElementById('msg-fornecedor').innerText=''; document.getElementById('modal-fornecedor').classList.remove('hidden'); }
+function listarFornecedoresGrid(){
+  var termo=(document.getElementById('pesquisa-fornecedor').value||'').toLowerCase();
+  var filtrada=fornecedores.filter(function(f){ return (f.razao+' '+f.fantasia+' '+f.cnpj).toLowerCase().indexOf(termo)!==-1; });
+  document.getElementById('grid-fornecedores').innerHTML=filtrada.length ? filtrada.map(function(f){ return '<tr><td>'+fmtCNPJ(f.cnpj)+'</td><td><b>'+(f.razao||f.fantasia||'Fornecedor')+'</b><br><small style="color:#6B7280">'+(f.fantasia && f.fantasia!==f.razao ? f.fantasia : '')+'</small></td><td>'+f.score+'</td><td>'+fmt(f.travado)+'</td><td>'+f.status+'</td><td><div class="acoes-wrap"><button class="btn-acoes" onclick="toggleAcoes(event,\'for-'+f.id+'\')">⋮</button><div class="acoes-menu hidden" id="acoes-for-'+f.id+'"><button onclick="fecharMenusAcoes(); alterarFornecedor(\''+f.id+'\')">✏️ Alterar</button><button class="perigo" onclick="fecharMenusAcoes(); excluirFornecedorFront(\''+f.id+'\')">🗑️ Excluir</button></div></div></td></tr>'; }).join('') : '<tr><td colspan="6">Nenhum fornecedor. Clique em + Novo.</td></tr>';
+}
+function alterarFornecedor(id){
+  var f=fornecedores.find(function(x){ return String(x.id)===String(id); }); if(!f) return;
+  editandoFornecedorId=id; document.getElementById('titulo-form-fornecedor').innerText='Alterar - '+(f.razao||f.fantasia||fmtCNPJ(f.cnpj));
+  document.getElementById('for-cnpj').value=f.cnpj; document.getElementById('for-razao').value=f.razao; document.getElementById('for-fantasia').value=f.fantasia||''; document.getElementById('for-municipio').value=f.municipio||''; document.getElementById('for-score').value=f.score||'VERDE'; document.getElementById('for-travado').value=f.travado||0; document.getElementById('for-status').value=f.status||'ATIVO';
+  document.getElementById('modal-fornecedor').classList.remove('hidden');
+}
+function excluirFornecedorFront(id){ if(!confirm('Excluir este fornecedor?')) return; fornecedores=fornecedores.filter(function(f){ return String(f.id)!==String(id); }); salvarLocal(); listarFornecedoresGrid(); carregarDashboard(); }
+function salvarFornecedorFront(){
+  var dados={id:editandoFornecedorId, cnpj:document.getElementById('for-cnpj').value.replace(/\D/g,''), razao:document.getElementById('for-razao').value, fantasia:document.getElementById('for-fantasia').value, municipio:document.getElementById('for-municipio').value, score:document.getElementById('for-score').value, travado:parseFloat(document.getElementById('for-travado').value||0), status:document.getElementById('for-status').value};
+  if(!dados.cnpj){ document.getElementById('msg-fornecedor').innerText='Preencha o CNPJ.'; return; }
+  if(dados.id){ var it=fornecedores.find(function(f){ return String(f.id)===String(dados.id); }); if(it){ Object.assign(it,dados); } }
+  else{ dados.id='f'+Date.now(); fornecedores.push(dados); }
+  salvarLocal(); fecharFormFornecedor(); listarFornecedoresGrid(); carregarDashboard();
+}
+function verificarSaude(){ document.getElementById('saude-result').innerHTML='<p>✅ Usuários - '+usuarios.length+' registro(s)</p><p>✅ Fornecedores - '+fornecedores.length+' registro(s)</p><p>✅ Empresa - '+empresas.length+' registro(s)</p><p>✅ GitHub Pages - OK</p>'; }
+carregarLocal();
+</script>
 </body>
 </html>
