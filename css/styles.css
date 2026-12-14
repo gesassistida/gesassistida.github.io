@@ -1,0 +1,28 @@
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,Arial,sans-serif;display:flex;background:#F3F5F7;color:#0F2A44}
+.sidebar{width:260px;background:#0F2A44;color:#fff;min-height:100vh;padding:20px;position:fixed}
+.logo{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:800}
+.logo img{width:36px;height:36px;border-radius:8px}
+.logo span{color:#4DA3FF}
+.slogan{font-size:12px;opacity:.8;margin:6px 0 20px}
+.menu-btn{display:block;width:100%;text-align:left;background:transparent;border:0;color:#fff;padding:12px;border-radius:8px;cursor:pointer;margin-bottom:6px}
+.menu-btn.active,.menu-btn:hover{background:#1A3A5A}
+.ambiente{margin-top:30px;font-size:11px;background:#F2A900;color:#0F2A44;padding:8px;border-radius:6px;text-align:center;font-weight:700}
+.btn-instalar{margin-top:12px;width:100%;background:#4DA3FF;color:#0F2A44;font-weight:700}
+.main{margin-left:260px;flex:1;padding:24px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:20px 0}
+.card{background:#fff;padding:16px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.card small{display:block;color:#6B7280}
+.card b{font-size:22px;display:block;margin:6px 0}
+.card.alerta{border:2px solid #F2A900}
+.tag{font-size:10px;padding:4px 8px;border-radius:20px;font-weight:700}
+.tag.azul{background:#E8F0F8;color:#0F2A44}
+.tag.verde{background:#E6F6EE;color:#1E9E62}
+.tag.amarelo{background:#FFF3CD;color:#7A5A00}
+.tag.vermelho{background:#FDECEC;color:#D32F2F}
+.box{background:#fff;padding:18px;border-radius:12px;margin-bottom:14px}
+button{background:#0F2A44;color:#fff;border:0;padding:10px 16px;border-radius:8px;cursor:pointer}
+input,select{display:block;width:100%;padding:10px;margin:6px 0 14px;border:1px solid #ddd;border-radius:8px}
+.hidden{display:none}
+@media(max-width:768px){.sidebar{width:100%;position:relative;min-height:auto}.main{margin-left:0}body{display:block}}
