@@ -1,4 +1,4 @@
-// GESASSISTIDA - GitHub Pages - FASE 1 COM LOGIN + BUSCA CNPJ + AVATAR + FILIAIS + GRID
+// GESASSISTIDA - GitHub Pages - FASE 1 COM LOGIN + BUSCA CNPJ + AVATAR + FILIAIS + GRID USUARIOS + BOTAO NOVO
 const KEY = 'gesassistida_fase1';
 const KEY_USER = 'gesassistida_user';
 const fmt = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -95,9 +95,27 @@ function mostrar(tela) {
   if (tela === 'usuarios') listarUsuarios();
   if (tela === 'empresa') { listarEmpresas(); listarFiliais(); }
 }
+function toggleFormUsuario() {
+  const form = document.getElementById('form-usuario');
+  form.classList.toggle('hidden');
+  if (!form.classList.contains('hidden')) document.getElementById('u-email').focus();
+}
 function listarUsuarios() {
   const s = getState();
-  document.getElementById('lista-usuarios').innerHTML = s.usuarios.map(u => '<p><b>' + u.nome + '</b> - ' + u.email + ' - ' + u.perfil + '</p>').join('') || '<p>Nenhum usuário ainda.</p>';
+  const tbody = document.getElementById('grid-usuarios');
+  if (!s.usuarios || s.usuarios.length === 0) { tbody.innerHTML = '<tr><td colspan="5">Nenhum usuário ainda. Clique em + Novo Usuário.</td></tr>'; return; }
+  tbody.innerHTML = s.usuarios.map((u, i) => {
+    const cor = u.perfil === 'ADMIN' ? 'azul' : u.perfil === 'FINANCEIRO' ? 'verde' : 'amarelo';
+    return '<tr><td><b>' + u.nome + '</b></td><td>' + u.email + '</td><td><span class="tag ' + cor + '">' + u.perfil + '</span></td><td><span class="tag verde">ATIVO</span></td><td><button onclick="excluirUsuario(' + i + ')" style="background:#D32F2F;padding:6px 10px">Excluir</button></td></tr>';
+  }).join('');
+}
+function excluirUsuario(index) {
+  if (!confirm('Excluir este usuário?')) return;
+  const s = getState();
+  if (s.usuarios[index].perfil === 'ADMIN' && s.usuarios.filter(u => u.perfil === 'ADMIN').length <= 1) { alert('Não pode excluir o último ADMIN.'); return; }
+  s.usuarios.splice(index, 1);
+  saveState(s);
+  listarUsuarios();
 }
 function listarEmpresas() {
   const s = getState();
@@ -189,13 +207,22 @@ document.getElementById('btn-salvar-filial').addEventListener('click', () => {
   document.getElementById('fil-responsavel').value = '';
   listarFiliais();
 });
+document.getElementById('btn-novo-usuario').addEventListener('click', toggleFormUsuario);
+document.getElementById('btn-cancelar-usuario').addEventListener('click', toggleFormUsuario);
 document.getElementById('btn-salvar-usuario').addEventListener('click', async () => {
   const s = getState();
   const email = document.getElementById('u-email').value.toLowerCase().trim();
+  const nome = document.getElementById('u-nome').value;
+  if (!email || !nome) { document.getElementById('msg-usuario').innerText = 'Preencha e-mail e nome.'; return; }
   const senha = document.getElementById('u-senha').value || '123456';
   const hash = await hashSenha(senha);
-  s.usuarios.push({ email, nome: document.getElementById('u-nome').value, perfil: document.getElementById('u-perfil').value, senhaHash: hash });
-  saveState(s); listarUsuarios();
+  s.usuarios.push({ email, nome, perfil: document.getElementById('u-perfil').value, senhaHash: hash });
+  saveState(s);
+  document.getElementById('msg-usuario').innerText = 'Usuário salvo!';
+  document.getElementById('u-email').value = '';
+  document.getElementById('u-nome').value = '';
+  document.getElementById('form-usuario').classList.add('hidden');
+  listarUsuarios();
 });
 document.getElementById('btn-saude').addEventListener('click', () => {
   document.getElementById('saude-result').innerHTML = '<p>✅ Frontend GitHub Pages OK</p><p>✅ Login com LocalStorage OK</p><p>✅ Busca CNPJ na Receita OK</p><p>⚠️ Backend real: Apps Script na FASE 3</p>';
