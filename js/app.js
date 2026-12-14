@@ -1,4 +1,4 @@
-// GESASSISTIDA - GitHub - GRID ÚNICA Empresas+Filiais + Grid Usuários + AÇÕES ⋮
+// GESASSISTIDA - GitHub - GRID ÚNICA Empresas+Filiais + Grid Usuários + AÇÕES ⋮ - SEM GESASSISTIDA NO TÍTULO
 const KEY = 'gesassistida_fase1';
 const KEY_USER = 'gesassistida_user';
 const fmt = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -67,7 +67,7 @@ function mostrarApp(user) {
   document.getElementById('tela-login').style.display = 'none';
   document.getElementById('app-conteudo').classList.remove('hidden');
   document.getElementById('user-logado').innerText = '👤 ' + user.nome + ' - ' + user.perfil;
-  document.getElementById('tituloEmpresa').innerText = 'Olá, ' + user.nome + ' - GESASSISTIDA';
+  document.getElementById('tituloEmpresa').innerText = 'Olá, ' + user.nome;
   atualizarAvatarTop(user);
   carregarDashboard();
 }
@@ -87,7 +87,7 @@ function carregarDashboard() {
   document.getElementById('c-travado').innerText = fmt(travado);
   document.getElementById('c-saldo').innerText = fmt(saldo);
   document.getElementById('resumo').innerText = 'Competência ' + comp + ': Débitos ' + fmt(debitos) + ' - Créditos ' + fmt(creditos) + ' = A pagar ' + fmt(saldo) + '. Crédito travado ' + fmt(travado) + ' esperando fornecedor pagar. Vencimento 26/02/2027.';
-  if (s.empresa) document.getElementById('tituloEmpresa').innerText = s.empresa.razaoSocial + ' - GESASSISTIDA';
+  if (s.empresa) document.getElementById('tituloEmpresa').innerText = s.empresa.razaoSocial;
   document.getElementById('lista-fornecedores').innerHTML = s.demo ? '<p>🔴 <b>FORNECEDOR EXEMPLO LTDA - FICTÍCIO</b> - VERMELHO - Travou ' + fmt(8200) + ' em 2 notas</p><p>🟢 <b>FORNECEDOR BOM S.A. - FICTÍCIO</b> - VERDE - Nenhum crédito travado</p>' : '<p>Sem dados. Clique em Carregar Dados Fictícios.</p>';
 }
 function mostrar(tela) {
@@ -110,7 +110,6 @@ function toggleMenuAcoes(btn) {
   fecharTodosMenus();
   if (!jaAberto) wrap.querySelector('.menu-acoes').classList.add('menu-acoes-aberto');
 }
-// EMPRESA + FILIAL GRID ÚNICA
 function toggleResponsavel() {
   const tipo = document.getElementById('f-tipo').value;
   document.getElementById('campo-responsavel').classList.toggle('hidden', tipo !== 'FILIAL');
@@ -179,7 +178,6 @@ function excluirEmpresaFilial(key, idx) {
   listarEmpresas();
   carregarDashboard();
 }
-// USUARIOS GRID + AÇÕES
 function toggleFormUsuario() {
   const form = document.getElementById('form-usuario');
   const abrindo = form.classList.contains('hidden');
