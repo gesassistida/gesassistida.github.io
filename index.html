@@ -34,7 +34,6 @@
         <img src="icons/gesassistida-logo.png" alt="GESASSISTIDA">
         <span class="logo-text">GES<span>ASSISTIDA</span></span>
       </div>
-      <div class="slogan sidebar-label">Sua empresa assistida na Reforma Tributária</div>
       <p id="user-logado" class="user-logado sidebar-label"></p>
       <nav>
         <button class="menu-btn active" data-tela="dashboard"><span class="menu-icon">📊</span><span class="menu-label">Dashboard</span></button>
@@ -90,9 +89,23 @@
         </div>
         <div class="box">
           <h3>🏢 Grid - Empresas e Filiais</h3>
+          <div class="grid-toolbar">
+            <div class="search-box">
+              <span class="search-icon">🔍</span>
+              <input id="pesquisa-empresa" placeholder="Pesquisar empresa, CNPJ, responsável...">
+              <button id="btn-limpar-empresa" class="btn-limpar" title="Limpar pesquisa">✕</button>
+            </div>
+          </div>
           <div class="table-wrap">
             <table class="grid">
-              <thead><tr><th>CNPJ</th><th>Nome / Razão Social</th><th>Tipo</th><th>Responsável</th><th>Status</th><th>AÇÕES</th></tr></thead>
+              <thead><tr>
+                <th data-ordem-empresa="cnpj">CNPJ <span id="seta-emp-cnpj"></span></th>
+                <th data-ordem-empresa="nome">NOME / RAZÃO SOCIAL <span id="seta-emp-nome"></span></th>
+                <th data-ordem-empresa="tipo">TIPO <span id="seta-emp-tipo"></span></th>
+                <th data-ordem-empresa="responsavel">RESPONSÁVEL <span id="seta-emp-responsavel"></span></th>
+                <th data-ordem-empresa="status">STATUS <span id="seta-emp-status"></span></th>
+                <th>AÇÕES</th>
+              </tr></thead>
               <tbody id="grid-empresas"><tr><td colspan="6">Carregando...</td></tr></tbody>
             </table>
           </div>
@@ -145,9 +158,22 @@
         </div>
         <div class="box">
           <h3>👥 Grid - Usuários Cadastrados</h3>
+          <div class="grid-toolbar">
+            <div class="search-box">
+              <span class="search-icon">🔍</span>
+              <input id="pesquisa-usuario" placeholder="Pesquisar nome, e-mail, perfil...">
+              <button id="btn-limpar-usuario" class="btn-limpar" title="Limpar pesquisa">✕</button>
+            </div>
+          </div>
           <div class="table-wrap">
             <table class="grid">
-              <thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Status</th><th>AÇÕES</th></tr></thead>
+              <thead><tr>
+                <th data-ordem-usuario="nome">NOME <span id="seta-usu-nome"></span></th>
+                <th data-ordem-usuario="email">E-MAIL <span id="seta-usu-email"></span></th>
+                <th data-ordem-usuario="perfil">PERFIL <span id="seta-usu-perfil"></span></th>
+                <th data-ordem-usuario="status">STATUS <span id="seta-usu-status"></span></th>
+                <th>AÇÕES</th>
+              </tr></thead>
               <tbody id="grid-usuarios"><tr><td colspan="5">Carregando...</td></tr></tbody>
             </table>
           </div>
