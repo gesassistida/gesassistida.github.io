@@ -1,9 +1,11 @@
-// GESASSISTIDA - GitHub - GRID ÚNICA Empresas+Filiais + Grid Usuários + AÇÕES ⋮ - SEM GESASSISTIDA NO TÍTULO
+// GESASSISTIDA - GitHub - GRID com ORDENAÇÃO + PESQUISA
 const KEY = 'gesassistida_fase1';
 const KEY_USER = 'gesassistida_user';
 const fmt = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 let editandoEmpresaIdx = null;
 let editandoUsuarioIdx = null;
+let ordenacaoEmpresa = { campo: null, direcao: 1 };
+let ordenacaoUsuario = { campo: null, direcao: 1 };
 function fmtCNPJ(cnpj) {
   const s = String(cnpj || '').replace(/\D/g, '');
   if (s.length === 14) return s.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
@@ -127,13 +129,30 @@ function novoEmpresaFilial() {
   document.getElementById('form-empresa').classList.remove('hidden');
   document.getElementById('f-cnpj').focus();
 }
+// EMPRESA - ORDENAÇÃO + PESQUISA
+function ordenarEmpresas(campo) {
+  if (ordenacaoEmpresa.campo === campo) ordenacaoEmpresa.direcao *= -1;
+  else { ordenacaoEmpresa.campo = campo; ordenacaoEmpresa.direcao = 1; }
+  ['cnpj','nome','tipo','responsavel','status'].forEach(c => {
+    const el = document.getElementById('seta-emp-' + c);
+    if (el) el.innerText = c === campo ? (ordenacaoEmpresa.direcao === 1 ? '▲' : '▼') : '';
+  });
+  listarEmpresas();
+}
 function listarEmpresas() {
   const s = getState();
-  const lista = [];
+  let lista = [];
   if (s.empresa) lista.push({ key: 'empresa', idx: -1, cnpj: s.empresa.cnpjCompleto || s.empresa.cnpjBase, nome: s.empresa.razaoSocial, tipo: 'MATRIZ', responsavel: '-', status: 'ATIVO' });
   (s.filiais || []).forEach((f, i) => lista.push({ key: 'filial', idx: i, cnpj: f.cnpj, nome: f.nome, tipo: 'FILIAL', responsavel: f.responsavel || '-', status: f.status || 'ATIVO' }));
+  const termo = (document.getElementById('pesquisa-empresa')?.value || '').toLowerCase().trim();
+  if (termo) lista = lista.filter(e => (e.nome + ' ' + e.cnpj + ' ' + e.tipo + ' ' + e.responsavel + ' ' + e.status).toLowerCase().includes(termo));
+  if (ordenacaoEmpresa.campo) {
+    const c = ordenacaoEmpresa.campo;
+    const dir = ordenacaoEmpresa.direcao;
+    lista.sort((a, b) => String(a[c] || '').localeCompare(String(b[c] || ''), 'pt-BR') * dir);
+  }
   const tbody = document.getElementById('grid-empresas');
-  if (lista.length === 0) { tbody.innerHTML = '<tr><td colspan="6">Nenhuma empresa ainda. Clique em + Novo.</td></tr>'; return; }
+  if (lista.length === 0) { tbody.innerHTML = '<tr><td colspan="6">' + (termo ? 'Nenhum resultado para "' + termo + '". Clique em ✕ para limpar.' : 'Nenhuma empresa ainda. Clique em + Novo.') + '</td></tr>'; return; }
   tbody.innerHTML = lista.map(item => {
     const tagTipo = item.tipo === 'MATRIZ' ? 'azul' : 'verde';
     const tagStatus = item.status === 'ATIVO' ? 'verde' : 'vermelho';
@@ -178,6 +197,16 @@ function excluirEmpresaFilial(key, idx) {
   listarEmpresas();
   carregarDashboard();
 }
+// USUARIOS - ORDENAÇÃO + PESQUISA
+function ordenarUsuarios(campo) {
+  if (ordenacaoUsuario.campo === campo) ordenacaoUsuario.direcao *= -1;
+  else { ordenacaoUsuario.campo = campo; ordenacaoUsuario.direcao = 1; }
+  ['nome','email','perfil','status'].forEach(c => {
+    const el = document.getElementById('seta-usu-' + c);
+    if (el) el.innerText = c === campo ? (ordenacaoUsuario.direcao === 1 ? '▲' : '▼') : '';
+  });
+  listarUsuarios();
+}
 function toggleFormUsuario() {
   const form = document.getElementById('form-usuario');
   const abrindo = form.classList.contains('hidden');
@@ -193,13 +222,21 @@ function toggleFormUsuario() {
 }
 function listarUsuarios() {
   const s = getState();
+  let lista = [...(s.usuarios || [])].map((u, i) => ({ ...u, _idx: i }));
+  const termo = (document.getElementById('pesquisa-usuario')?.value || '').toLowerCase().trim();
+  if (termo) lista = lista.filter(u => (u.nome + ' ' + u.email + ' ' + u.perfil + ' ' + (u.status || 'ATIVO')).toLowerCase().includes(termo));
+  if (ordenacaoUsuario.campo) {
+    const c = ordenacaoUsuario.campo === 'status' ? 'status' : ordenacaoUsuario.campo;
+    const dir = ordenacaoUsuario.direcao;
+    lista.sort((a, b) => String(a[c] || a.status || '').localeCompare(String(b[c] || b.status || ''), 'pt-BR') * dir);
+  }
   const tbody = document.getElementById('grid-usuarios');
-  if (!s.usuarios || s.usuarios.length === 0) { tbody.innerHTML = '<tr><td colspan="5">Nenhum usuário ainda. Clique em + Novo.</td></tr>'; return; }
-  tbody.innerHTML = s.usuarios.map((u, i) => {
+  if (lista.length === 0) { tbody.innerHTML = '<tr><td colspan="5">' + (termo ? 'Nenhum resultado para "' + termo + '". Clique em ✕ para limpar.' : 'Nenhum usuário ainda. Clique em + Novo.') + '</td></tr>'; return; }
+  tbody.innerHTML = lista.map(u => {
     const cor = u.perfil === 'ADMIN' ? 'azul' : u.perfil === 'FINANCEIRO' ? 'verde' : 'amarelo';
     const status = u.status || 'ATIVO';
     const tagStatus = status === 'ATIVO' ? 'verde' : 'vermelho';
-    return '<tr><td><b>' + u.nome + '</b></td><td>' + u.email + '</td><td><span class="tag ' + cor + '">' + u.perfil + '</span></td><td><span class="tag ' + tagStatus + '">' + status + '</span></td><td><div class="acoes-wrap"><button class="btn-acoes" onclick="toggleMenuAcoes(this)">⋮</button><div class="menu-acoes"><button onclick="editarUsuario(' + i + ')">✏️ Editar</button><button onclick="alterarUsuario(' + i + ')">🔄 Alterar Registro</button><button class="perigo" onclick="excluirUsuario(' + i + ')">🗑️ Excluir</button></div></div></td></tr>';
+    return '<tr><td><b>' + u.nome + '</b></td><td>' + u.email + '</td><td><span class="tag ' + cor + '">' + u.perfil + '</span></td><td><span class="tag ' + tagStatus + '">' + status + '</span></td><td><div class="acoes-wrap"><button class="btn-acoes" onclick="toggleMenuAcoes(this)">⋮</button><div class="menu-acoes"><button onclick="editarUsuario(' + u._idx + ')">✏️ Editar</button><button onclick="alterarUsuario(' + u._idx + ')">🔄 Alterar Registro</button><button class="perigo" onclick="excluirUsuario(' + u._idx + ')">🗑️ Excluir</button></div></div></td></tr>';
   }).join('');
 }
 function editarUsuario(i) {
@@ -261,6 +298,12 @@ document.getElementById('btn-demo').addEventListener('click', () => { const s = 
 document.getElementById('btn-novo-empresa').addEventListener('click', novoEmpresaFilial);
 document.getElementById('btn-cancelar-empresa').addEventListener('click', () => { document.getElementById('form-empresa').classList.add('hidden'); editandoEmpresaIdx = null; });
 document.getElementById('f-tipo').addEventListener('change', toggleResponsavel);
+document.getElementById('pesquisa-empresa').addEventListener('input', listarEmpresas);
+document.getElementById('btn-limpar-empresa').addEventListener('click', () => { document.getElementById('pesquisa-empresa').value = ''; listarEmpresas(); });
+document.getElementById('pesquisa-usuario').addEventListener('input', listarUsuarios);
+document.getElementById('btn-limpar-usuario').addEventListener('click', () => { document.getElementById('pesquisa-usuario').value = ''; listarUsuarios(); });
+document.querySelectorAll('[data-ordem-empresa]').forEach(th => th.addEventListener('click', () => ordenarEmpresas(th.dataset.ordemEmpresa)));
+document.querySelectorAll('[data-ordem-usuario]').forEach(th => th.addEventListener('click', () => ordenarUsuarios(th.dataset.ordemUsuario)));
 document.getElementById('btn-salvar-empresa').addEventListener('click', () => {
   const s = getState();
   const tipo = document.getElementById('f-tipo').value;
