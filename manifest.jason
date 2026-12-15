@@ -1,30 +1,15 @@
 {
-  "name": "GESASSISTIDA - Gestão Assistida da Reforma Tributária",
+  "name": "GESASSISTIDA",
   "short_name": "GESASSISTIDA",
-  "description": "Sua empresa assistida na Reforma Tributária. Controle CBS, créditos travados, RAD e DARF.",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#0F2A44",
   "theme_color": "#0F2A44",
-  "orientation": "portrait",
   "icons": [
     {
-      "src": "icons/gesassistida-192x192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icons/gesassistida-512x512.png",
+      "src": "gesassistida-512x512.png",
       "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icons/gesassistida-512x512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
+      "type": "image/png"
     }
   ]
 }
