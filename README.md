@@ -1,56 +1,48 @@
-# GESASSISTIDA - Fase 1
+# GESASSISTIDA
 
-Sistema de gestão assistida - Reforma Tributária CBS.
+Gestão de Apuração Assistida - CBS / Reforma Tributária
 
-## Fase 1 - Concluída e validada no Apps Script
+Sistema para controle de Notas de Entrada / Saída, Apuração de CBS, Fornecedores com Score e controle por Matriz e Filiais.
 
-- Login sem "Licenciado para" no login
-- Menu: Dashboard, Empresa, Usuários, Fornecedores, Saúde (sem menu Licenciamento)
-- Dashboard, Empresa/Filial, Usuários com foto, Fornecedores com Score e busca na Receita
-- Rodapé: 🛡️ Licenciado para: Cícero Torquato
+## Funcionalidades
 
-## Licenciamento
+- Dashboard com Débitos, Créditos, Crédito Travado e Saldo a Pagar
+- Apuração CBS por competência
+- Notas de Entrada e Saída com importação por XML
+- Fornecedores com Score VERDE / AMARELO / VERMELHO
+- Empresas e Filiais com filtro global no topo
+- Usuários com perfil e foto
+- Licenciamento por planilha externa
+- Impressão e Exportação CSV
 
-**Não fica em aba da planilha da base. Fica em planilha externa no Google Drive.**
+## Estrutura
 
-- Arquivo no Drive: `LICENCIAMENTO_GESASSISTIDA`
-- Estrutura:
-    - A = NOME_LICENCIADO
-    - B = PLANILHA_ID_LICENCA
-    - C = ATIVO
-    - D = VALIDADE
+- `Code.gs` - Backend (Google Apps Script + Google Sheets)
+- `Index.html` - Estrutura da tela
+- `Styles.html` - CSS
+- `Scripts.html` - Frontend / JavaScript
+- `appsscript.json` - Configuração do Apps Script
 
-Exemplo:
-| NOME_LICENCIADO | PLANILHA_ID_LICENCA | ATIVO | VALIDADE |
-|---|---|---|---|
-| Cicero Torquato | 1JRvhHSw95_UbuvEgLmn5qjTkNvkqsioqk3YfN-nebww | SIM | 31/12/2027 |
+## Como usar no Apps Script
 
-Regras:
-- `ATIVO` aceita: `SIM / NÃO` e `ATIVO / INATIVO` (com ou sem acento)
-- Em branco = `ATIVO`
-- `NÃO` ou `INATIVO` = bloqueia na hora, mesmo com VALIDADE no futuro
-- `VALIDADE` vencida = bloqueia
-- Se não existir a planilha externa = considera `Cícero Torquato`
+1. Crie um projeto em https://script.google.com
+2. Crie os arquivos `Code.gs`, `Index.html`, `Styles.html`, `Scripts.html`
+3. Cole o conteúdo de cada arquivo
+4. Cole o `appsscript.json`
+5. Implantar > Nova implantação > Aplicativo da Web
+6. Execute como: Você / Quem tem acesso: Qualquer pessoa
 
-## Arquivos
+## Filtro Global Matriz / Filial
 
-- `index.html` - Tela principal
-- `styles.css` - Estilos
-- `app.js` - Lógica + config espelho do licenciamento
-- `manifest.json` - PWA
+No topo, abaixo do título `Gestão de Apuração Assistida`, selecione:
 
-## Como publicar
+- `Todas as Empresas` - visão consolidada Matriz + Filiais
+- `Matriz` - só a Matriz
+- `Filial` - só aquela Filial
 
-1. Criar repositório `gesassistida.github.io`
-2. Enviar esses arquivos na raiz
-3. Ativar GitHub Pages: Settings > Pages > Branch main
-4. Acessar: https://gesassistida.github.io
+O filtro vale para Dashboard, Apuração e Notas ao mesmo tempo.
 
-## Login de teste
+## Licenciado
 
-- E-mail: gesassistida@gmail.com
-- Senha: 123456
-
-## Validação oficial
-
-A validação oficial do licenciamento é feita no Apps Script, lendo a planilha externa `LICENCIAMENTO_GESASSISTIDA` pelo nome no Drive. O `app.js` é espelho para o GitHub Pages.
+Licenciado para: Cícero Torquato
+Versão: v1.0 - Fase 2
