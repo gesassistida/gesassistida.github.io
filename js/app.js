@@ -7,8 +7,47 @@ function fmt(v){ return Number(v||0).toLocaleString('pt-BR',{style:'currency',cu
 function fmtCNPJ(c){ var s=String(c||'').replace(/\D/g,''); if(s.length===8) s=s+'000100'; if(s.length===14) return s.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/,'$1.$2.$3/$4-$5'); return c; }
 function setTotal(id,f,t){ var el=document.getElementById(id); if(el) el.innerText=f+' de '+t+' registro(s)'; }
 function getAPI(){ return window.APPS_SCRIPT_URL || (window.GES_PWS && window.GES_PWS.APPS_SCRIPT_URL) || ''; }
-function apiPost(payload){ var url=getAPI(); if(!url) return Promise.reject(new Error('URL da API não encontrada no pws.js')); return fetch(url,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)}).then(function(r){ return r.json(); }); }
-async function hashSenhaCliente(senha){ var buf=await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(senha))); return Array.from(new Uint8Array(buf)).map(function(b){ return b.toString(16).padStart(2,'0'); }).join(''); }
+function apiPost(payload){
+  // Leitura e login via JSONP (GET) - sem CORS
+  // Salvamento via POST - continua igual
+  var acao = payload.acao || '';
+  var somenteLeitura = ['validarLogin','listarEmpresas','listarUsuarios','listarFornecedores','listarNotasEntrada','listarNotasSaida','getApuracao','listarApuracoes','getDashboard','verificarSaude'].indexOf(acao) !== -1;
+  var url = getAPI();
+  if(!url) return Promise.reject(new Error('URL da API não encontrada no pws.js'));
+  if(somenteLeitura){
+    return new Promise(function(resolve, reject){
+      var cbNome = 'gesCb_' + Date.now() + '_' + Math.floor(Math.random()*10000);
+      var qs = new URLSearchParams();
+      qs.append('acao', acao);
+      if(payload.email) qs.append('email', payload.email);
+      if(payload.senhaHash) qs.append('senhaHash', payload.senhaHash);
+      if(payload.competencia) qs.append('competencia', payload.competencia);
+      if(payload.empresaId) qs.append('empresaId', payload.empresaId);
+      qs.append('callback', cbNome);
+      var script = document.createElement('script');
+      var timeout = setTimeout(function(){
+        try{ delete window[cbNome]; if(script.parentNode) script.parentNode.removeChild(script); }catch(e){}
+        reject(new Error('Timeout ao buscar na planilha'));
+      }, 20000);
+      window[cbNome] = function(res){
+        clearTimeout(timeout);
+        try{ delete window[cbNome]; if(script.parentNode) script.parentNode.removeChild(script); }catch(e){}
+        resolve(res);
+      };
+      script.onerror = function(){
+        clearTimeout(timeout);
+        try{ delete window[cbNome]; }catch(e){}
+        reject(new Error('Failed to fetch - verifique a implantação'));
+      };
+      script.src = url + '?' + qs.toString();
+      document.head.appendChild(script);
+    });
+  }
+  // Escrita - POST normal
+  return fetch(url,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)}).then(function(r){ return r.json(); });
+}
+
+
 function getEmpresaSelecionada(){ var s=document.getElementById('filtro-empresa'); return s?s.value:'TODAS'; }
 function getNomeEmpresaSelecionada(){ var s=document.getElementById('filtro-empresa'); if(!s) return 'Todas as Empresas'; if(s.value==='TODAS') return 'Todas as Empresas'; var o=s.options[s.selectedIndex]; return o?o.text:'Todas as Empresas'; }
 function carregarFiltroEmpresas(cb){ apiPost({acao:'listarEmpresas'}).then(function(list){ listaEmpresasCache=list||[]; var sel=document.getElementById('filtro-empresa'); if(!sel) return; var atual=sel.value||'TODAS'; sel.innerHTML='<option value="TODAS">Todas as Empresas</option>'+listaEmpresasCache.map(function(e){ return '<option value="'+e.id+'">'+(e.tipo||'')+' - '+(e.nome||e.razao||'')+'</option>'; }).join(''); if(listaEmpresasCache.some(function(e){ return String(e.id)===String(atual); })) sel.value=atual; else sel.value='TODAS'; preencherSelectEmpresaModal('ne-empresa'); preencherSelectEmpresaModal('ns-empresa'); if(cb) cb(); }).catch(function(){ listaEmpresasCache=getDB('empresas',[]); if(cb) cb(); }); }
