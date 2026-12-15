@@ -36,38 +36,48 @@ function fazerLogin(){
   var email = document.getElementById('login-email').value.trim().toLowerCase();
   var senha = document.getElementById('login-senha').value;
   var msg = document.getElementById('login-msg');
+  var btn = document.getElementById('btn-login');
   if(!email || !senha){ msg.innerText='Preencha e-mail e senha.'; return; }
 
-  var usuarios = getDB('usuarios', []);
+  // URL vem do pws.js - único lugar onde fica a URL
+  var urlAPI = window.APPS_SCRIPT_URL || (window.GES_PWS && window.GES_PWS.APPS_SCRIPT_URL) || '';
 
-  // Recuperação: se for o admin padrão e digitou 123456, reseta a senha
-  // Isso corrige o localStorage antigo que estava com senha diferente
-  var u = usuarios.find(function(x){ return x.email.toLowerCase()===email; });
-  if(u && email==='gesassistida@gmail.com' && senha==='123456' && u.senha!=='123456'){
-    u.senha = '123456';
-    setDB('usuarios', usuarios);
+  if(!urlAPI){
+    msg.innerText='URL da API não encontrada no pws.js';
+    return;
   }
-  if(!u){
-    // Se não achou o usuário, recria o padrão
-    if(email==='gesassistida@gmail.com' && senha==='123456'){
-      u = {id:'u1', email:'gesassistida@gmail.com', nome:'Administrador', perfil:'ADMIN', senha:'123456', foto:'', ativo:'ATIVO'};
-      usuarios.push(u);
-      setDB('usuarios', usuarios);
-    } else {
-      msg.innerText='E-mail não encontrado: '+email;
-      return;
+
+  btn.disabled = true;
+  btn.innerText = 'Acessando...';
+  msg.innerText = 'Buscando senha na planilha...';
+
+  fetch(urlAPI, {
+    method: 'POST',
+    body: JSON.stringify({acao:'validarLogin', email:email, senha:senha})
+  })
+  .then(function(res){ return res.json(); })
+  .then(function(r){
+    btn.disabled = false;
+    btn.innerText = 'Entrar →';
+    if(!r.ok){ msg.innerText = r.msg || 'Login falhou.'; return; }
+    msg.innerText = '';
+    usuarioLogadoAtual = r.usuario;
+    document.getElementById('tela-login').style.display='none';
+    document.getElementById('app-conteudo').classList.remove('hidden');
+    document.getElementById('nome-top').innerText = r.usuario.nome || r.usuario.email;
+    document.getElementById('perfil-top').innerText = r.usuario.perfil || '';
+    atualizarAvatarTopo(r.usuario.foto||'', r.usuario.nome||r.usuario.email);
+    if(r.lic){
+      document.getElementById('lic-rodape-nome').innerText = r.lic.nomeLicenciado;
+      document.getElementById('lic-rodape-expiracao').innerText = r.lic.dataExpiracaoFmt ? ' • Validade: '+r.lic.dataExpiracaoFmt : '';
     }
-  }
-  if(u.senha!==senha){ msg.innerText='Senha incorreta.'; return; }
-
-  usuarioLogadoAtual = u;
-  document.getElementById('tela-login').style.display='none';
-  document.getElementById('app-conteudo').classList.remove('hidden');
-  document.getElementById('nome-top').innerText = u.nome || u.email;
-  document.getElementById('perfil-top').innerText = u.perfil || '';
-  atualizarAvatarTopo(u.foto||'', u.nome||u.email);
-  document.getElementById('lic-rodape-nome').innerText='Cícero Torquato';
-  carregarFiltroEmpresas(function(){ carregarDashboard(); listarEmpresas(); listarUsuarios(); listarFornecedoresGrid(); listarNotasEntrada(); listarNotasSaida(); carregarApuracao(); });
+    carregarFiltroEmpresas(function(){ carregarDashboard(); listarEmpresas(); listarUsuarios(); listarFornecedoresGrid(); listarNotasEntrada(); listarNotasSaida(); carregarApuracao(); });
+  })
+  .catch(function(e){
+    btn.disabled = false;
+    btn.innerText = 'Entrar →';
+    msg.innerText = 'Erro ao buscar na planilha: '+e.message;
+  });
 }
 function sair(){ document.getElementById('app-conteudo').classList.add('hidden'); document.getElementById('tela-login').style.display='flex'; document.getElementById('login-senha').value=''; document.getElementById('login-msg').innerText=''; }
 function abrirMeuPerfil(){ document.getElementById('user-dropdown').classList.add('hidden'); if(usuarioLogadoAtual) alterarUsuario(usuarioLogadoAtual.id); }
