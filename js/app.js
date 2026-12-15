@@ -32,7 +32,43 @@ function toggleGrupoMenu(grupo, btn){ var sub=document.getElementById('submenu-'
 function abrirGrupoDaTela(tela){ var mapa={'dashboard':'analise','apuracao':'analise','notas-entrada':'operacao','notas-saida':'operacao','fornecedores':'cadastros','empresa':'cadastros','usuarios':'adm','saude':'gestao'}; var grupo=mapa[tela]; if(!grupo) return; document.querySelectorAll('.submenu-novo').forEach(function(s){ s.classList.remove('aberto'); }); document.querySelectorAll('.menu-grupo-titulo-novo').forEach(function(b){ b.classList.remove('grupo-aberto'); }); var sub=document.getElementById('submenu-'+grupo); if(sub) sub.classList.add('aberto'); var btn=document.querySelector('[onclick*="'+grupo+'"]'); if(btn) btn.classList.add('grupo-aberto'); }
 function imprimirTela(titulo){ var tela=document.querySelector('.tela:not(.hidden)'); if(!tela) return; var area=tela.querySelector('.area-impressao')||tela; var win=window.open('', '_blank'); win.document.write('<html><head><title>'+titulo+' - GESASSISTIDA</title><style>body{font-family:Arial;padding:20px} table{width:100%;border-collapse:collapse} th,td{border:1px solid #ccc;padding:8px;text-align:left;font-size:13px} th{background:#1e3a5f;color:#fff} h2{color:#1e3a5f} .acoes-wrap,.btn-acoes{display:none!important}</style></head><body><h2>GESASSISTIDA - '+titulo+'</h2><p>Empresa: '+getNomeEmpresaSelecionada()+' | Competência: '+document.getElementById('competencia').value+' | Emitido em: '+new Date().toLocaleString('pt-BR')+' | Por: '+(usuarioLogadoAtual?usuarioLogadoAtual.email:'')+'</p>'+area.innerHTML+'</body></html>'); win.document.close(); setTimeout(function(){ win.print(); }, 500); }
 function exportarCsv(tipo){ var tela=document.querySelector('.tela:not(.hidden)'); var tabela=tela?tela.querySelector('table.grid'):null; if(!tabela){ alert('Nada para exportar nesta tela.'); return; } var linhas=[]; tabela.querySelectorAll('tr').forEach(function(tr){ var cel=[]; tr.querySelectorAll('th,td').forEach(function(td){ cel.push('"'+td.innerText.replace(/\n/g,' ').replace(/;/g,',').trim()+'"'); }); linhas.push(cel.join(';')); }); var csv='\uFEFF'+linhas.join('\n'); var blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}); var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='GESASSISTIDA-'+tipo+'-'+new Date().toISOString().slice(0,10)+'.csv'; a.click(); }
-function fazerLogin(){ var email=document.getElementById('login-email').value.trim().toLowerCase(); var senha=document.getElementById('login-senha').value; var msg=document.getElementById('login-msg'); if(!email||!senha){ msg.innerText='Preencha e-mail e senha.'; return; } var usuarios=getDB('usuarios',[]); var u=usuarios.find(function(x){ return x.email.toLowerCase()===email; }); if(!u){ msg.innerText='E-mail não encontrado: '+email; return; } if(u.senha!==senha){ msg.innerText='Senha incorreta.'; return; } usuarioLogadoAtual=u; document.getElementById('tela-login').style.display='none'; document.getElementById('app-conteudo').classList.remove('hidden'); document.getElementById('nome-top').innerText=u.nome||u.email; document.getElementById('perfil-top').innerText=u.perfil||''; atualizarAvatarTopo(u.foto||'', u.nome||u.email); document.getElementById('lic-rodape-nome').innerText='Cícero Torquato'; carregarFiltroEmpresas(function(){ carregarDashboard(); listarEmpresas(); listarUsuarios(); listarFornecedoresGrid(); listarNotasEntrada(); listarNotasSaida(); carregarApuracao(); }); }
+function fazerLogin(){
+  var email = document.getElementById('login-email').value.trim().toLowerCase();
+  var senha = document.getElementById('login-senha').value;
+  var msg = document.getElementById('login-msg');
+  if(!email || !senha){ msg.innerText='Preencha e-mail e senha.'; return; }
+
+  var usuarios = getDB('usuarios', []);
+
+  // Recuperação: se for o admin padrão e digitou 123456, reseta a senha
+  // Isso corrige o localStorage antigo que estava com senha diferente
+  var u = usuarios.find(function(x){ return x.email.toLowerCase()===email; });
+  if(u && email==='gesassistida@gmail.com' && senha==='123456' && u.senha!=='123456'){
+    u.senha = '123456';
+    setDB('usuarios', usuarios);
+  }
+  if(!u){
+    // Se não achou o usuário, recria o padrão
+    if(email==='gesassistida@gmail.com' && senha==='123456'){
+      u = {id:'u1', email:'gesassistida@gmail.com', nome:'Administrador', perfil:'ADMIN', senha:'123456', foto:'', ativo:'ATIVO'};
+      usuarios.push(u);
+      setDB('usuarios', usuarios);
+    } else {
+      msg.innerText='E-mail não encontrado: '+email;
+      return;
+    }
+  }
+  if(u.senha!==senha){ msg.innerText='Senha incorreta.'; return; }
+
+  usuarioLogadoAtual = u;
+  document.getElementById('tela-login').style.display='none';
+  document.getElementById('app-conteudo').classList.remove('hidden');
+  document.getElementById('nome-top').innerText = u.nome || u.email;
+  document.getElementById('perfil-top').innerText = u.perfil || '';
+  atualizarAvatarTopo(u.foto||'', u.nome||u.email);
+  document.getElementById('lic-rodape-nome').innerText='Cícero Torquato';
+  carregarFiltroEmpresas(function(){ carregarDashboard(); listarEmpresas(); listarUsuarios(); listarFornecedoresGrid(); listarNotasEntrada(); listarNotasSaida(); carregarApuracao(); });
+}
 function sair(){ document.getElementById('app-conteudo').classList.add('hidden'); document.getElementById('tela-login').style.display='flex'; document.getElementById('login-senha').value=''; document.getElementById('login-msg').innerText=''; }
 function abrirMeuPerfil(){ document.getElementById('user-dropdown').classList.add('hidden'); if(usuarioLogadoAtual) alterarUsuario(usuarioLogadoAtual.id); }
 function mostrar(tela){ document.querySelectorAll('.tela').forEach(function(el){ el.classList.add('hidden'); }); document.querySelectorAll('.menu-btn').forEach(function(el){ el.classList.remove('active'); }); document.getElementById('tela-'+tela).classList.remove('hidden'); var btn=document.querySelector('[data-tela="'+tela+'"]'); if(btn) btn.classList.add('active'); document.getElementById('user-dropdown').classList.add('hidden'); fecharMenusAcoes(); abrirGrupoDaTela(tela); if(tela==='notas-entrada') listarNotasEntrada(); if(tela==='notas-saida') listarNotasSaida(); if(tela==='apuracao') carregarApuracao(); if(tela==='usuarios') listarUsuarios(); if(tela==='empresa') listarEmpresas(); if(tela==='fornecedores') listarFornecedoresGrid(); }
