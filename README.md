@@ -1,32 +1,56 @@
-# GESASSISTIDA
+# GESASSISTIDA - Fase 1
 
 Sistema de gestão assistida - Reforma Tributária CBS.
 
-## Arquivos do GitHub Pages
+## Fase 1 - Concluída e validada no Apps Script
 
-- `index.html` - Estrutura do site
-- `styles.css` - Visual do site
-- `app.js` - Lógica do site, já com fornecedores fictícios
-- `gesassistida-512x512.png` - Logo
-- `Code.gs` - Backend Apps Script + Google Planilha (opcional)
+- Login sem "Licenciado para" no login
+- Menu: Dashboard, Empresa, Usuários, Fornecedores, Saúde (sem menu Licenciamento)
+- Dashboard, Empresa/Filial, Usuários com foto, Fornecedores com Score e busca na Receita
+- Rodapé: 🛡️ Licenciado para: Cícero Torquato
 
-## Como subir
+## Licenciamento
 
-1. No repositório `gesassistida.github.io`, clique em Add file > Upload files
-2. Suba `index.html`, `styles.css`, `app.js` e `gesassistida-512x512.png`
-3. Se aparecer "Replace", clique para substituir os antigos
-4. Commit changes
-5. Aguarde 1 minuto e abra https://gesassistida.github.io
-6. Aperte Ctrl + Shift + R
+**Não fica em aba da planilha da base. Fica em planilha externa no Google Drive.**
 
-## Login
+- Arquivo no Drive: `LICENCIAMENTO_GESASSISTIDA`
+- Estrutura:
+    - A = NOME_LICENCIADO
+    - B = PLANILHA_ID_LICENCA
+    - C = ATIVO
+    - D = VALIDADE
 
-- E-mail: `gesassistida@gmail.com`
-- Senha: `123456`
+Exemplo:
+| NOME_LICENCIADO | PLANILHA_ID_LICENCA | ATIVO | VALIDADE |
+|---|---|---|---|
+| Cicero Torquato | 1JRvhHSw95_UbuvEgLmn5qjTkNvkqsioqk3YfN-nebww | SIM | 31/12/2027 |
 
-## Fornecedores fictícios já carregados
+Regras:
+- `ATIVO` aceita: `SIM / NÃO` e `ATIVO / INATIVO` (com ou sem acento)
+- Em branco = `ATIVO`
+- `NÃO` ou `INATIVO` = bloqueia na hora, mesmo com VALIDADE no futuro
+- `VALIDADE` vencida = bloqueia
+- Se não existir a planilha externa = considera `Cícero Torquato`
 
-- DISTRIBUIDORA ALFA LTDA - 11.222.333/0001-44 - VERMELHO - Maceió / AL
-- COMERCIAL BETA LTDA - 44.555.666/0001-77 - VERDE - Recife / PE
-- ATACADISTA GAMA LTDA - 77.888.999/0001-22 - AMARELO - Travado R$ 8.200,00 - Aracaju / SE
-- DISTRIBUIDORA DELTA LTDA - 99.888.777/0001-33 - VERDE - Salvador / BA
+## Arquivos
+
+- `index.html` - Tela principal
+- `styles.css` - Estilos
+- `app.js` - Lógica + config espelho do licenciamento
+- `manifest.json` - PWA
+
+## Como publicar
+
+1. Criar repositório `gesassistida.github.io`
+2. Enviar esses arquivos na raiz
+3. Ativar GitHub Pages: Settings > Pages > Branch main
+4. Acessar: https://gesassistida.github.io
+
+## Login de teste
+
+- E-mail: gesassistida@gmail.com
+- Senha: 123456
+
+## Validação oficial
+
+A validação oficial do licenciamento é feita no Apps Script, lendo a planilha externa `LICENCIAMENTO_GESASSISTIDA` pelo nome no Drive. O `app.js` é espelho para o GitHub Pages.
