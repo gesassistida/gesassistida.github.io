@@ -4,118 +4,130 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GESASSISTIDA</title>
-<link rel="stylesheet" href="./css/styles.css?v=8">
-<link rel="manifest" href="./manifest.json">
-<link rel="icon" href="./gesassistida-512x512.png">
-<style>
-.login-logo{width:140px!important;height:140px!important;max-width:140px;max-height:140px;object-fit:cover;display:block;margin:0 auto 12px}
-.logo-img{width:64px!important;height:64px!important;max-width:64px;max-height:64px;object-fit:cover}
-</style>
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <div id="tela-login" class="login-wrapper">
   <div class="login-card">
-    <div class="login-logo-wrap"><img src="./gesassistida-512x512.png" class="login-logo" width="140" height="140" alt="GESASSISTIDA" onerror="this.style.display='none'"></div>
+    <div class="login-logo-wrap"><img src="https://gesassistida.github.io/gesassistida-512x512.png" class="login-logo" width="140" height="140" alt="GESASSISTIDA"></div>
     <div class="login-title">GES<span>ASSISTIDA</span></div>
     <label>E-mail <input id="login-email" type="email" placeholder="Digite seu e-mail" autocomplete="email"></label>
     <label>Senha <input id="login-senha" type="password" placeholder="Digite sua senha" autocomplete="current-password"></label>
     <button id="btn-login" class="btn-primary" onclick="fazerLogin()">Entrar →</button>
     <p id="login-msg" class="login-msg"></p>
+    <p class="login-hint">Teste: gesassistida@gmail.com / 123456</p>
   </div>
 </div>
-
 <div id="app-conteudo" class="hidden">
-  <aside class="sidebar">
-    <div class="logo logo-vertical"><img src="./gesassistida-512x512.png" class="logo-img" width="64" height="64" alt="" onerror="this.style.display='none'"><span class="logo-text">GES<span>ASSISTIDA</span></span></div>
-    <nav>
-      <button class="menu-btn active" data-tela="dashboard"><span class="menu-icon">📊</span><span class="menu-label">Dashboard</span></button>
-      <button class="menu-btn" data-tela="empresa"><span class="menu-icon">🏢</span><span class="menu-label">Empresa</span></button>
-      <button class="menu-btn" data-tela="usuarios"><span class="menu-icon">👥</span><span class="menu-label">Usuários</span></button>
-      <button class="menu-btn" data-tela="fornecedores"><span class="menu-icon">🚚</span><span class="menu-label">Fornecedores</span></button>
-      <button class="menu-btn" data-tela="saude"><span class="menu-icon">🩺</span><span class="menu-label">Saúde</span></button>
+  <aside class="sidebar sidebar-novo">
+    <div class="logo logo-vertical logo-novo"><img src="https://gesassistida.github.io/gesassistida-512x512.png" class="logo-img" width="56" height="56" alt=""><span class="logo-text">GES<span>ASSISTIDA</span></span></div>
+    <nav class="nav-novo">
+      <div class="menu-grupo-novo">
+        <button class="menu-grupo-titulo-novo" onclick="toggleGrupoMenu('analise', this)"><span class="grupo-icone">📊</span><span class="grupo-label">ANÁLISE</span><span class="grupo-seta">▸</span></button>
+        <div id="submenu-analise" class="submenu-novo aberto">
+          <button class="menu-btn submenu-item-novo active" data-tela="dashboard">Dashboard</button>
+          <button class="menu-btn submenu-item-novo" data-tela="apuracao">Apuração</button>
+        </div>
+      </div>
+      <div class="menu-grupo-novo">
+        <button class="menu-grupo-titulo-novo" onclick="toggleGrupoMenu('operacao', this)"><span class="grupo-icone">🧾</span><span class="grupo-label">OPERAÇÃO</span><span class="grupo-seta">▸</span></button>
+        <div id="submenu-operacao" class="submenu-novo">
+          <button class="menu-btn submenu-item-novo" data-tela="notas-entrada">Entrada</button>
+          <button class="menu-btn submenu-item-novo" data-tela="notas-saida">Saída</button>
+        </div>
+      </div>
+      <div class="menu-grupo-novo">
+        <button class="menu-grupo-titulo-novo" onclick="toggleGrupoMenu('cadastros', this)"><span class="grupo-icone">👥</span><span class="grupo-label">CADASTROS</span><span class="grupo-seta">▸</span></button>
+        <div id="submenu-cadastros" class="submenu-novo">
+          <button class="menu-btn submenu-item-novo" data-tela="fornecedores">Fornecedores</button>
+          <button class="menu-btn submenu-item-novo" data-tela="empresa">Empresas e Filiais</button>
+        </div>
+      </div>
+      <div class="menu-grupo-novo">
+        <button class="menu-grupo-titulo-novo" onclick="toggleGrupoMenu('adm', this)"><span class="grupo-icone">🛡️</span><span class="grupo-label">ADMINISTRAÇÃO</span><span class="grupo-seta">▸</span></button>
+        <div id="submenu-adm" class="submenu-novo">
+          <button class="menu-btn submenu-item-novo" data-tela="usuarios">Usuários</button>
+        </div>
+      </div>
+      <div class="menu-grupo-novo">
+        <button class="menu-grupo-titulo-novo" onclick="toggleGrupoMenu('gestao', this)"><span class="grupo-icone">⚙️</span><span class="grupo-label">GESTÃO</span><span class="grupo-seta">▸</span></button>
+        <div id="submenu-gestao" class="submenu-novo">
+          <button class="menu-btn submenu-item-novo" data-tela="saude">Saúde</button>
+        </div>
+      </div>
     </nav>
   </aside>
   <main class="main">
-    <header class="topbar">
-      <h1 id="tituloEmpresa">GESASSISTIDA</h1>
+    <header class="topbar topbar-sem-titulo">
+      <div class="topbar-esquerda">
+        <h1 class="topbar-titulo">Gestão de Apuração Assistida</h1>
+        <select id="filtro-empresa" class="filtro-empresa filtro-empresa-abaixo-titulo" onchange="onTrocarEmpresaGlobal()"><option value="TODAS">Todas as Empresas</option></select>
+      </div>
       <div class="topbar-right">
-        <select id="competencia"><option>01/2027</option><option>02/2027</option><option>12/2026</option></select>
+        <select id="competencia" onchange="carregarDashboard()"><option>01/2027</option><option>02/2027</option><option>12/2026</option></select>
         <div class="user-menu-wrap">
           <div class="user-top" id="user-top-btn"><div id="avatar-wrap"><img id="avatar-foto" class="avatar-foto hidden" alt=""><div id="avatar-inicial" class="avatar-inicial">A</div></div><div class="user-top-info"><b id="nome-top">Usuário</b><small id="perfil-top">Perfil</small></div><span>▾</span></div>
           <div id="user-dropdown" class="user-dropdown hidden"><button onclick="abrirMeuPerfil()" class="user-dropdown-item">👤 Meu perfil / foto</button><button class="user-dropdown-item perigo" onclick="sair()">🚪 Sair</button></div>
         </div>
       </div>
     </header>
-
-    <section id="tela-dashboard" class="tela">
-      <div class="cards">
-        <div class="card"><small>Débitos CBS</small><b id="c-debitos">R$ 0</b></div>
-        <div class="card"><small>Créditos Apropriados</small><b id="c-creditos">R$ 0</b></div>
-        <div class="card alerta"><small>Crédito Travado</small><b id="c-travado">R$ 0</b></div>
-        <div class="card"><small>Saldo a Pagar</small><b id="c-saldo">R$ 0</b></div>
-      </div>
-      <div class="box"><h3>Resumo do mês</h3><p id="resumo">Carregando...</p><button onclick="carregarDashboard()">🔄 Atualizar Dashboard</button></div>
-      <div class="box"><h3>Fornecedores - Score</h3><div id="lista-fornecedores"></div></div>
-    </section>
-
-    <section id="tela-empresa" class="tela hidden">
-      <div class="page-header"><h2>Empresas e Filiais</h2><button class="btn-novo" onclick="novoEmpresaFilial()">+ Novo</button></div>
-      <input id="pesquisa-empresa" placeholder="Buscar..." oninput="listarEmpresas()">
-      <div class="box"><table class="grid"><thead><tr><th>CNPJ</th><th>NOME</th><th>TIPO</th><th>RESPONSÁVEL</th><th>STATUS</th><th>AÇÕES</th></tr></thead><tbody id="grid-empresas"><tr><td colspan="6">Carregando...</td></tr></tbody></table></div>
-    </section>
-
-    <section id="tela-usuarios" class="tela hidden">
-      <div class="page-header"><h2>Usuários</h2><button class="btn-novo" onclick="novoUsuario()">+ Novo</button></div>
-      <input id="pesquisa-usuario" placeholder="Buscar..." oninput="listarUsuarios()">
-      <div class="box"><table class="grid"><thead><tr><th>FOTO</th><th>NOME</th><th>E-MAIL</th><th>PERFIL</th><th>STATUS</th><th>AÇÕES</th></tr></thead><tbody id="grid-usuarios"><tr><td colspan="6">Carregando...</td></tr></tbody></table></div>
-    </section>
-
-    <section id="tela-fornecedores" class="tela hidden">
-      <div class="page-header"><h2>Fornecedores</h2><button class="btn-novo" onclick="novoFornecedor()">+ Novo</button></div>
-      <input id="pesquisa-fornecedor" placeholder="Buscar..." oninput="listarFornecedoresGrid()">
-      <div class="box"><table class="grid"><thead><tr><th>CNPJ</th><th>RAZÃO SOCIAL</th><th>SCORE</th><th>TRAVADO</th><th>STATUS</th><th>AÇÕES</th></tr></thead><tbody id="grid-fornecedores"><tr><td colspan="6">Carregando...</td></tr></tbody></table></div>
-    </section>
-
-    <section id="tela-saude" class="tela hidden">
-      <h2>Saúde do Sistema</h2><button onclick="verificarSaude()">Verificar Saúde</button><div id="saude-result"></div>
-    </section>
-
-    <footer class="rodape-licenca"><span>🛡️ Licenciado para: <b id="lic-rodape-nome">Cícero Torquato</b> <span id="lic-rodape-expiracao"></span></span><span class="rodape-versao">GESASSISTIDA • v1.0 - Fase 1</span></footer>
+    <div class="conteudo-telas">
+      <section id="tela-dashboard" class="tela">
+        <div class="cards">
+          <div class="card"><small>Débitos CBS</small><b id="c-debitos">R$ 0</b></div>
+          <div class="card"><small>Créditos Apropriados</small><b id="c-creditos">R$ 0</b></div>
+          <div class="card alerta"><small>Crédito Travado</small><b id="c-travado">R$ 0</b></div>
+          <div class="card"><small>Saldo a Pagar</small><b id="c-saldo">R$ 0</b></div>
+        </div>
+        <div class="box"><h3>Resumo do mês - <span id="resumo-comp">01/2027</span> - <span id="resumo-empresa">Todas as Empresas</span></h3><p id="resumo">Carregando...</p></div>
+        <div class="box"><div class="grid-topo"><h3>Fornecedores - Score</h3><span id="total-dashboard-fornecedores" class="total-registros">0 de 0 registro(s)</span></div><div id="lista-fornecedores"></div></div>
+      </section>
+      <section id="tela-notas-entrada" class="tela hidden">
+        <div class="page-header"><h2>Notas Entrada - Compras / Serviços</h2><div class="acoes-topo"><button class="btn-novo" onclick="novoNotaEntrada()">+ Novo</button><label class="btn-acao-branco">⬇️ Importar <input id="input-xml-entrada" type="file" accept=".xml,text/xml" multiple class="hidden" onchange="importarXmls(event,'ENTRADA')"></label><button class="btn-acao-branco" onclick="imprimirTela('Notas Entrada')">🖨️ Imprimir</button><button class="btn-acao-branco" onclick="exportarCsv('notas-entrada')">↗ Exportar</button></div></div>
+        <div class="busca-wrap"><span class="busca-icone">🔍</span><input id="pesquisa-nota-entrada" placeholder="Buscar por fornecedor, NF, chave..." oninput="onBusca('pesquisa-nota-entrada','limpar-nota-entrada', listarNotasEntrada)"><button id="limpar-nota-entrada" class="busca-limpar hidden" onclick="limparBusca('pesquisa-nota-entrada','limpar-nota-entrada', listarNotasEntrada)">✕</button></div>
+        <div class="grid-topo"><span></span><span id="total-notas-entrada" class="total-registros">0 de 0 registro(s)</span></div>
+        <div class="box area-impressao"><table class="grid"><thead><tr><th>DATA</th><th>COMP.</th><th>FORNECEDOR</th><th>NF</th><th>VALOR</th><th>CBS</th><th>CADASTRO</th><th>AÇÕES</th></tr></thead><tbody id="grid-notas-entrada"><tr><td colspan="8">Carregando...</td></tr></tbody></table></div>
+      </section>
+      <section id="tela-notas-saida" class="tela hidden">
+        <div class="page-header"><h2>Notas Saída - Vendas</h2><div class="acoes-topo"><button class="btn-novo" onclick="novoNotaSaida()">+ Novo</button><label class="btn-acao-branco">⬇️ Importar <input id="input-xml-saida" type="file" accept=".xml,text/xml" multiple class="hidden" onchange="importarXmls(event,'SAIDA')"></label><button class="btn-acao-branco" onclick="imprimirTela('Notas Saída')">🖨️ Imprimir</button><button class="btn-acao-branco" onclick="exportarCsv('notas-saida')">↗ Exportar</button></div></div>
+        <div class="busca-wrap"><span class="busca-icone">🔍</span><input id="pesquisa-nota-saida" placeholder="Buscar por cliente, NF, chave..." oninput="onBusca('pesquisa-nota-saida','limpar-nota-saida', listarNotasSaida)"><button id="limpar-nota-saida" class="busca-limpar hidden" onclick="limparBusca('pesquisa-nota-saida','limpar-nota-saida', listarNotasSaida)">✕</button></div>
+        <div class="grid-topo"><span></span><span id="total-notas-saida" class="total-registros">0 de 0 registro(s)</span></div>
+        <div class="box area-impressao"><table class="grid"><thead><tr><th>DATA</th><th>COMP.</th><th>CLIENTE</th><th>NF</th><th>VALOR</th><th>CBS</th><th>CADASTRO</th><th>AÇÕES</th></tr></thead><tbody id="grid-notas-saida"><tr><td colspan="8">Carregando...</td></tr></tbody></table></div>
+      </section>
+      <section id="tela-apuracao" class="tela hidden">
+        <div class="page-header"><h2>Apuração CBS</h2><div class="acoes-topo"><button class="btn-novo" onclick="carregarApuracao()">🔄 Atualizar</button><button class="btn-acao-branco" onclick="imprimirTela('Apuração CBS')">🖨️ Imprimir</button><button class="btn-acao-branco" onclick="exportarCsv('apuracao')">↗ Exportar</button></div></div>
+        <div class="box area-impressao"><h3>Competência <span id="apuracao-comp">01/2027</span> - <span id="apuracao-empresa">Todas as Empresas</span></h3><p>Débitos: <b id="ap-debitos">R$ 0</b> | Créditos: <b id="ap-creditos">R$ 0</b> | Travado: <b id="ap-travado">R$ 0</b> | Saldo: <b id="ap-saldo">R$ 0</b></p><p>Vencimento: <b id="ap-vencimento">-</b> | Entradas: <span id="ap-qtd-e">0</span> | Saídas: <span id="ap-qtd-s">0</span></p></div>
+        <div class="box area-impressao"><h3>Histórico</h3><table class="grid"><thead><tr><th>COMP.</th><th>DÉBITOS</th><th>CRÉDITOS</th><th>TRAVADO</th><th>SALDO</th><th>VENC.</th><th>STATUS</th></tr></thead><tbody id="grid-apuracao"><tr><td colspan="7">Carregando...</td></tr></tbody></table></div>
+      </section>
+      <section id="tela-empresa" class="tela hidden">
+        <div class="page-header"><h2>Empresas e Filiais</h2><div class="acoes-topo"><button class="btn-novo" onclick="novoEmpresaFilial()">+ Novo</button><button class="btn-acao-branco" onclick="imprimirTela('Empresas e Filiais')">🖨️ Imprimir</button><button class="btn-acao-branco" onclick="exportarCsv('empresas')">↗ Exportar</button></div></div>
+        <div class="busca-wrap"><span class="busca-icone">🔍</span><input id="pesquisa-empresa" placeholder="Buscar..." oninput="onBusca('pesquisa-empresa','limpar-empresa', listarEmpresas)"><button id="limpar-empresa" class="busca-limpar hidden" onclick="limparBusca('pesquisa-empresa','limpar-empresa', listarEmpresas)">✕</button></div>
+        <div class="grid-topo"><span></span><span id="total-empresas" class="total-registros">0 de 0 registro(s)</span></div>
+        <div class="box area-impressao"><table class="grid"><thead><tr><th>CNPJ</th><th>NOME</th><th>TIPO</th><th>RESPONSÁVEL</th><th>STATUS</th><th>AÇÕES</th></tr></thead><tbody id="grid-empresas"><tr><td colspan="6">Carregando...</td></tr></tbody></table></div>
+      </section>
+      <section id="tela-usuarios" class="tela hidden">
+        <div class="page-header"><h2>Usuários</h2><div class="acoes-topo"><button class="btn-novo" onclick="novoUsuario()">+ Novo</button><button class="btn-acao-branco" onclick="imprimirTela('Usuários')">🖨️ Imprimir</button><button class="btn-acao-branco" onclick="exportarCsv('usuarios')">↗ Exportar</button></div></div>
+        <div class="busca-wrap"><span class="busca-icone">🔍</span><input id="pesquisa-usuario" placeholder="Buscar..." oninput="onBusca('pesquisa-usuario','limpar-usuario', listarUsuarios)"><button id="limpar-usuario" class="busca-limpar hidden" onclick="limparBusca('pesquisa-usuario','limpar-usuario', listarUsuarios)">✕</button></div>
+        <div class="grid-topo"><span></span><span id="total-usuarios" class="total-registros">0 de 0 registro(s)</span></div>
+        <div class="box area-impressao"><table class="grid"><thead><tr><th>FOTO</th><th>NOME</th><th>E-MAIL</th><th>PERFIL</th><th>STATUS</th><th>AÇÕES</th></tr></thead><tbody id="grid-usuarios"><tr><td colspan="6">Carregando...</td></tr></tbody></table></div>
+      </section>
+      <section id="tela-fornecedores" class="tela hidden">
+        <div class="page-header"><h2>Fornecedores</h2><div class="acoes-topo"><button class="btn-novo" onclick="novoFornecedor()">+ Novo</button><label class="btn-acao-branco">⬇️ Importar <input id="input-xml-fornecedor" type="file" accept=".xml,text/xml" multiple class="hidden" onchange="importarFornecedoresXml(event)"></label><button class="btn-acao-branco" onclick="imprimirTela('Fornecedores')">🖨️ Imprimir</button><button class="btn-acao-branco" onclick="exportarCsv('fornecedores')">↗ Exportar</button></div></div>
+        <div class="busca-wrap"><span class="busca-icone">🔍</span><input id="pesquisa-fornecedor" placeholder="Buscar..." oninput="onBusca('pesquisa-fornecedor','limpar-fornecedor', listarFornecedoresGrid)"><button id="limpar-fornecedor" class="busca-limpar hidden" onclick="limparBusca('pesquisa-fornecedor','limpar-fornecedor', listarFornecedoresGrid)">✕</button></div>
+        <div class="grid-topo"><span></span><span id="total-fornecedores" class="total-registros">0 de 0 registro(s)</span></div>
+        <div class="box area-impressao"><table class="grid"><thead><tr><th>CNPJ</th><th>RAZÃO SOCIAL</th><th>SCORE</th><th>TRAVADO</th><th>STATUS</th><th>AÇÕES</th></tr></thead><tbody id="grid-fornecedores"><tr><td colspan="6">Carregando...</td></tr></tbody></table></div>
+      </section>
+      <section id="tela-saude" class="tela hidden"><div class="page-header"><h2>Saúde do Sistema</h2><div class="acoes-topo"><button class="btn-novo" onclick="verificarSaude()">Verificar</button><button class="btn-acao-branco" onclick="imprimirTela('Saúde do Sistema')">🖨️ Imprimir</button></div></div><div id="saude-result" class="area-impressao"></div></section>
+    </div>
+    <footer class="rodape-licenca"><span>🛡️ Licenciado para: <b id="lic-rodape-nome">Cícero Torquato</b> <span id="lic-rodape-expiracao"></span></span><span class="rodape-versao">GESASSISTIDA • v1.0 - Fase 2</span></footer>
   </main>
 </div>
-
-<div id="modal-empresa" class="modal-overlay hidden"><div class="modal-box"><div class="modal-header"><h3 id="titulo-form-empresa">Nova Empresa / Filial</h3><button onclick="fecharFormEmpresa()">✕</button></div><div class="modal-body">
-<label>Tipo <select id="f-tipo" onchange="toggleResponsavel()"><option value="MATRIZ">Matriz - Empresa</option><option value="FILIAL">Filial</option></select></label>
-<label>CNPJ completo - 14 dígitos <input id="f-cnpj" maxlength="18" placeholder="00.000.000/0001-00"></label><button onclick="buscarCNPJ()">🔍 Buscar na Receita</button><p id="f-situacao"></p>
-<label>Razão Social <input id="f-razao"></label><label>Nome Fantasia <input id="f-fantasia"></label><label>Município / UF <input id="f-municipio" readonly></label>
-<div id="campo-responsavel" class="hidden"><label>Responsável <input id="fil-responsavel"></label></div>
-<label>Regime <select id="f-regime"><option>Lucro Real</option><option>Lucro Presumido</option><option>Simples Híbrido</option><option>Simples Nacional</option></select></label><p id="msg-empresa"></p>
-</div><div class="modal-footer"><button onclick="fecharFormEmpresa()">Cancelar</button><button class="btn-novo" onclick="salvarEmpresaFront()">Salvar</button></div></div></div>
-
-<div id="modal-usuario" class="modal-overlay hidden"><div class="modal-box"><div class="modal-header"><h3 id="titulo-form-usuario">Novo Usuário</h3><button onclick="fecharFormUsuario()">✕</button></div><div class="modal-body">
-<div class="foto-upload-wrap">
-  <img id="u-foto-preview" class="foto-preview hidden" alt="">
-  <div id="u-foto-inicial" class="foto-preview-inicial">📷</div>
-  <div>
-    <label class="btn-foto">📷 Escolher foto <input id="u-foto-input" type="file" accept="image/*" onchange="aoEscolherFoto(event)" class="hidden"></label>
-    <button onclick="removerFoto()" class="btn-remover-foto">Remover foto</button>
-    <p class="foto-hint">A foto aparece na lista e no topo da tela.</p>
-  </div>
-</div>
-<label>E-mail <input id="u-email"></label><label>Nome <input id="u-nome"></label>
-<label>Perfil <select id="u-perfil"><option>ADMIN</option><option>FINANCEIRO</option><option>FISCAL</option><option>DIRETORIA</option><option>LEITURA</option></select></label>
-<label>Senha <input id="u-senha" type="password" placeholder="Deixe em branco para manter a atual ao alterar"></label><p id="msg-usuario"></p>
-</div><div class="modal-footer"><button onclick="fecharFormUsuario()">Cancelar</button><button class="btn-novo" onclick="salvarUsuario()">Salvar Usuário</button></div></div></div>
-
-<div id="modal-fornecedor" class="modal-overlay hidden"><div class="modal-box"><div class="modal-header"><h3 id="titulo-form-fornecedor">Novo Fornecedor</h3><button onclick="fecharFormFornecedor()">✕</button></div><div class="modal-body">
-<label>CNPJ completo - 14 dígitos <input id="for-cnpj" maxlength="18" placeholder="00.000.000/0001-00"></label><button onclick="buscarCNPJFornecedor()">🔍 Buscar na Receita</button><p id="for-situacao"></p>
-<label>Razão Social <input id="for-razao"></label><label>Nome Fantasia <input id="for-fantasia"></label><label>Município / UF <input id="for-municipio" readonly></label>
-<label>Score <select id="for-score"><option value="VERDE">🟢 VERDE</option><option value="AMARELO">🟡 AMARELO</option><option value="VERMELHO">🔴 VERMELHO</option></select></label>
-<label>Crédito Travado <input id="for-travado" type="number" step="0.01"></label>
-<label>Status <select id="for-status"><option>ATIVO</option><option>INATIVO</option></select></label><p id="msg-fornecedor"></p>
-</div><div class="modal-footer"><button onclick="fecharFormFornecedor()">Cancelar</button><button class="btn-novo" onclick="salvarFornecedorFront()">Salvar</button></div></div></div>
-
-<script src="./js/pws.js?v=8"></script>
-<script src="./js/app.js?v=8"></script>
+<div id="modal-importacao" class="modal-overlay hidden"><div class="modal-box"><div class="modal-header"><h3 id="titulo-importacao">Importando</h3><button onclick="fecharModalImportacao()">✕</button></div><div class="modal-body"><p id="importacao-status">Lendo arquivos...</p><div class="progresso-wrap"><div id="importacao-barra" class="progresso-barra" style="width:0%"></div></div><p id="importacao-contador">0 de 0</p><p id="importacao-detalhe"></p><div id="importacao-resultado"></div></div><div class="modal-footer"><button id="btn-fechar-importacao" onclick="fecharModalImportacao()" class="hidden">Fechar</button></div></div></div>
+<div id="modal-nota-entrada" class="modal-overlay hidden"><div class="modal-box"><div class="modal-header"><h3 id="titulo-nota-entrada">Nova Nota Entrada</h3><button onclick="fecharNotaEntrada()">✕</button></div><div class="modal-body"><label>Empresa / Filial <select id="ne-empresa"></select></label><label>Data <input id="ne-data" type="date"></label><label>Competência <input id="ne-competencia" placeholder="01/2027"></label><label>Fornecedor - CNPJ <input id="ne-cnpj" placeholder="00.000.000/0001-00"></label><label>Fornecedor - Nome <input id="ne-fornecedor"></label><label>Chave NF-e <input id="ne-chave" placeholder="44 dígitos"></label><label>Número NF <input id="ne-numero"></label><label>Valor Total <input id="ne-valor" type="number" step="0.01" oninput="calcularCbsEntrada()"></label><label>Base CBS <input id="ne-base" type="number" step="0.01" oninput="calcularCbsEntrada()"></label><label>Alíquota CBS % <input id="ne-aliquota" type="number" step="0.01" value="1" oninput="calcularCbsEntrada()"></label><label>Valor CBS <input id="ne-cbs" type="number" step="0.01" readonly></label><p id="msg-nota-entrada"></p></div><div class="modal-footer"><button onclick="fecharNotaEntrada()">Cancelar</button><button class="btn-novo" onclick="salvarNotaEntradaFront()">Salvar</button></div></div></div>
+<div id="modal-nota-saida" class="modal-overlay hidden"><div class="modal-box"><div class="modal-header"><h3 id="titulo-nota-saida">Nova Nota Saída</h3><button onclick="fecharNotaSaida()">✕</button></div><div class="modal-body"><label>Empresa / Filial <select id="ns-empresa"></select></label><label>Data <input id="ns-data" type="date"></label><label>Competência <input id="ns-competencia" placeholder="01/2027"></label><label>Cliente <input id="ns-cliente"></label><label>CNPJ Destinatário <input id="ns-cnpj" placeholder="00.000.000/0001-00"></label><label>Chave NF-e <input id="ns-chave" placeholder="44 dígitos"></label><label>Número NF <input id="ns-numero"></label><label>Valor Total <input id="ns-valor" type="number" step="0.01" oninput="calcularCbsSaida()"></label><label>Base CBS <input id="ns-base" type="number" step="0.01" oninput="calcularCbsSaida()"></label><label>Alíquota CBS % <input id="ns-aliquota" type="number" step="0.01" value="1" oninput="calcularCbsSaida()"></label><label>Valor CBS <input id="ns-cbs" type="number" step="0.01" readonly></label><p id="msg-nota-saida"></p></div><div class="modal-footer"><button onclick="fecharNotaSaida()">Cancelar</button><button class="btn-novo" onclick="salvarNotaSaidaFront()">Salvar</button></div></div></div>
+<div id="modal-empresa" class="modal-overlay hidden"><div class="modal-box"><div class="modal-header"><h3 id="titulo-form-empresa">Nova Empresa / Filial</h3><button onclick="fecharFormEmpresa()">✕</button></div><div class="modal-body"><label>Tipo <select id="f-tipo" onchange="toggleResponsavel()"><option value="MATRIZ">Matriz - Empresa</option><option value="FILIAL">Filial</option></select></label><label>CNPJ Base - 8 dígitos ou CNPJ completo - 14 dígitos</label><div class="campo-com-lupa"><input id="f-cnpj" maxlength="18" placeholder="12303616 ou 00.000.000/0001-00"><button class="btn-lupa" onclick="buscarCNPJ()" title="Buscar na Receita">🔍</button></div><p id="f-situacao"></p><label>Razão Social <input id="f-razao"></label><label>Nome Fantasia <input id="f-fantasia"></label><label>Município / UF <input id="f-municipio" readonly></label><div id="campo-responsavel" class="hidden"><label>Responsável <input id="fil-responsavel"></label></div><label>Regime <select id="f-regime"><option>Lucro Real</option><option>Lucro Presumido</option><option>Simples Híbrido</option><option>Simples Nacional</option></select></label><p id="msg-empresa"></p></div><div class="modal-footer"><button onclick="fecharFormEmpresa()">Cancelar</button><button class="btn-novo" onclick="salvarEmpresaFront()">Salvar</button></div></div></div>
+<div id="modal-usuario" class="modal-overlay hidden"><div class="modal-box"><div class="modal-header"><h3 id="titulo-form-usuario">Novo Usuário</h3><button onclick="fecharFormUsuario()">✕</button></div><div class="modal-body"><div class="foto-upload-wrap"><img id="u-foto-preview" class="foto-preview hidden" alt=""><div id="u-foto-inicial" class="foto-preview-inicial">📷</div><div><label class="btn-foto">📷 Escolher foto <input id="u-foto-input" type="file" accept="image/*" onchange="aoEscolherFoto(event)" class="hidden"></label><button onclick="removerFoto()" class="btn-remover-foto">Remover foto</button><p class="foto-hint">A foto aparece na lista e no topo da tela.</p></div></div><label>E-mail <input id="u-email"></label><label>Nome <input id="u-nome"></label><label>Perfil <select id="u-perfil"><option>ADMIN</option><option>FINANCEIRO</option><option>FISCAL</option><option>DIRETORIA</option><option>LEITURA</option></select></label><label>Senha <input id="u-senha" type="password" placeholder="Deixe em branco para manter a atual ao alterar"></label><p id="msg-usuario"></p></div><div class="modal-footer"><button onclick="fecharFormUsuario()">Cancelar</button><button class="btn-novo" onclick="salvarUsuario()">Salvar Usuário</button></div></div></div>
+<div id="modal-fornecedor" class="modal-overlay hidden"><div class="modal-box"><div class="modal-header"><h3 id="titulo-form-fornecedor">Novo Fornecedor</h3><button onclick="fecharFormFornecedor()">✕</button></div><div class="modal-body"><label>CNPJ completo - 14 dígitos</label><div class="campo-com-lupa"><input id="for-cnpj" maxlength="18" placeholder="00.000.000/0001-00"><button class="btn-lupa" onclick="buscarCNPJFornecedor()" title="Buscar na Receita">🔍</button></div><p id="for-situacao"></p><label>Razão Social <input id="for-razao"></label><label>Nome Fantasia <input id="for-fantasia"></label><label>Município / UF <input id="for-municipio" readonly></label><label>Score <select id="for-score"><option value="VERDE">🟢 VERDE</option><option value="AMARELO">🟡 AMARELO</option><option value="VERMELHO">🔴 VERMELHO</option></select></label><label>Crédito Travado <input id="for-travado" type="number" step="0.01"></label><label>Status <select id="for-status"><option>ATIVO</option><option>INATIVO</option></select></label><p id="msg-fornecedor"></p></div><div class="modal-footer"><button onclick="fecharFormFornecedor()">Cancelar</button><button class="btn-novo" onclick="salvarFornecedorFront()">Salvar</button></div></div></div>
+<script src="app.js"></script>
 </body>
 </html>
