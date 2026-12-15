@@ -4,56 +4,6 @@ const APPS_SCRIPT_URL = PWS.APPS_SCRIPT_URL || '';
 const PLANILHA_ID = PWS.PLANILHA_ID || '1JRvhHSw95_UbuvEgLmn5qjTkNvkqsioqk3YfN-nebww';
 const NOME_LICENCIADO_PADRAO = PWS.NOME_LICENCIADO_PADRAO || 'Cícero Torquato';
 
-let deferredPrompt = null;
-let pwaInstalado = false;
-
-function atualizarBotaoInstalar(){
-  const btnLogin = document.getElementById('btn-instalar');
-  const btnMenu = document.getElementById('btn-instalar-menu');
-  const msg = document.getElementById('pwa-msg');
-  const mostrar = !!deferredPrompt && !pwaInstalado;
-  if(btnLogin) btnLogin.classList.toggle('hidden', !mostrar);
-  if(btnMenu) btnMenu.style.display = mostrar ? 'block' : 'none';
-  if(msg){
-    if(pwaInstalado) msg.innerText = '✅ App já instalado.';
-    else if(deferredPrompt) msg.innerText = '';
-    else msg.innerText = 'Para instalar: no Brave, menu ☰ > Instalar GESASSISTIDA, ou no celular menu ⋮ > Adicionar à tela inicial. Se não aparecer, aperte F12 > Application > Manifest e veja o erro.';
-  }
-}
-async function instalarApp(){
-  if(!deferredPrompt){
-    const msg = document.getElementById('pwa-msg');
-    if(msg) msg.innerText = 'O navegador ainda não liberou a instalação. No Brave: menu ☰ > Mais ferramentas > Criar atalho / Instalar. Ou testa no Chrome: abre o site no Chrome e veja se aparece o ícone de instalar.';
-    return;
-  }
-  try{
-    deferredPrompt.prompt();
-    const escolha = await deferredPrompt.userChoice;
-    if(escolha.outcome === 'accepted'){ pwaInstalado = true; }
-    deferredPrompt = null;
-    atualizarBotaoInstalar();
-  }catch(e){ console.log('Instalar falhou', e); }
-}
-window.addEventListener('beforeinstallprompt', function(e){
-  console.log('PWA: beforeinstallprompt disparado - pode instalar');
-  e.preventDefault();
-  deferredPrompt = e;
-  atualizarBotaoInstalar();
-});
-window.addEventListener('appinstalled', function(){
-  console.log('PWA: instalado');
-  pwaInstalado = true;
-  deferredPrompt = null;
-  atualizarBotaoInstalar();
-});
-window.addEventListener('load', function(){
-  if(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches){ pwaInstalado = true; }
-  atualizarBotaoInstalar();
-  // Diagnóstico no console
-  console.log('PWA check - sw.js em:', location.origin + '/sw.js');
-  console.log('PWA check - manifest em:', location.origin + '/manifest.json');
-});
-
 const LICENCIAMENTO_CONFIG = {
   nomeLicenciado: 'Cicero Torquato',
   planilhaIdLicenca: '1JRvhHSw95_UbuvEgLmn5qjTkNvkqsioqk3YfN-nebww',
@@ -111,5 +61,5 @@ function excluirFornecedorFront(id){ if(!confirm('Excluir este fornecedor?')) re
 function salvarFornecedorFront(){ const dados={ id: editandoFornecedorId || String(Date.now()), cnpj: document.getElementById('for-cnpj').value.replace(/\D/g,''), razao: document.getElementById('for-razao').value, fantasia: document.getElementById('for-fantasia').value, municipio: document.getElementById('for-municipio').value, score: document.getElementById('for-score').value, travado: parseFloat(document.getElementById('for-travado').value||0), status: document.getElementById('for-status').value }; if(dados.cnpj.length!==14){ document.getElementById('msg-fornecedor').innerText='CNPJ incompleto.'; return; } if(editandoFornecedorId){ const idx=DB.fornecedores.findIndex(f=>String(f.id)===String(editandoFornecedorId)); if(idx!==-1) DB.fornecedores[idx]=dados; } else DB.fornecedores.push(dados); salvarDB(); fecharFormFornecedor(); listarFornecedoresGrid(); carregarDashboard(); }
 async function buscarCNPJFornecedor(){ const cnpj=document.getElementById('for-cnpj').value.replace(/\D/g,''); document.getElementById('msg-fornecedor').innerText='Buscando na Receita...'; try{ const r=await fetch('https://brasilapi.com.br/api/cnpj/v1/'+cnpj); if(!r.ok) throw new Error('Não encontrado'); const d=await r.json(); document.getElementById('for-razao').value=d.razao_social||''; document.getElementById('for-fantasia').value=d.nome_fantasia||''; document.getElementById('for-municipio').value=(d.municipio||'')+' / '+(d.uf||''); document.getElementById('for-situacao').innerText='✅ '+d.razao_social; document.getElementById('msg-fornecedor').innerText='Dados encontrados!'; }catch(e){ document.getElementById('msg-fornecedor').innerText='Erro: '+e.message+' Pode digitar na mão.'; } }
 function verificarSaude(){ const lic=getLicenciamento(); const res=[ {ok:true, item:'Usuários', valor: DB.usuarios.length+' registro(s)'}, {ok:true, item:'Fornecedores', valor: DB.fornecedores.length+' registro(s)'}, {ok:true, item:'Empresa', valor: DB.empresas.length+' registro(s)'}, {ok:!lic.bloqueado, item:'Licenciamento - LICENCIAMENTO_GESASSISTIDA', valor: lic.nomeLicenciado+' - '+lic.status+(lic.dataExpiracaoFmt?' - Validade: '+lic.dataExpiracaoFmt:' - Sem validade')}, {ok:isAppsScriptConfigurado(), item:'Apps Script - js/pws.js', valor: isAppsScriptConfigurado() ? 'Configurado: '+getAppsScriptUrl().substring(0,50)+'...' : 'NÃO configurado - troque SEU_ID_AQUI em js/pws.js'}, {ok:true, item:'Busca CNPJ na Receita', valor:'BrasilAPI OK'} ]; document.getElementById('saude-result').innerHTML=res.map(r=>'<p>'+(r.ok?'✅':'❌')+' '+r.item+' - '+r.valor+'</p>').join(''); }
-if('serviceWorker' in navigator){ window.addEventListener('load', function(){ navigator.serviceWorker.register('./sw.js').then(function(reg){ console.log('PWA GESASSISTIDA registrado:', reg.scope); }).catch(function(err){ console.log('PWA falhou:', err); }); }); }
+if('serviceWorker' in navigator){ window.addEventListener('load', function(){ navigator.serviceWorker.register('./sw.js').then(function(reg){}).catch(function(err){}); }); }
 window.addEventListener('load', function(){ try{ carregarLicenciamento(); }catch(e){} });
