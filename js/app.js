@@ -51,12 +51,14 @@ function fazerLogin(){
   btn.innerText = 'Acessando...';
   msg.innerText = 'Buscando senha na planilha...';
 
-  fetch(urlAPI, {
-    method: 'POST',
-    body: JSON.stringify({acao:'validarLogin', email:email, senha:senha})
-  })
-  .then(function(res){ return res.json(); })
-  .then(function(r){
+fetch(urlAPI, {
+  method: 'POST',
+  redirect: 'follow',
+  headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+  body: JSON.stringify({acao:'validarLogin', email:email, senha:senha})
+})
+.then(function(res){ return res.json(); })
+.then(function(r){
     btn.disabled = false;
     btn.innerText = 'Entrar →';
     if(!r.ok){ msg.innerText = r.msg || 'Login falhou.'; return; }
