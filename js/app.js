@@ -249,4 +249,16 @@ function verificarSaude(){
   ];
   document.getElementById('saude-result').innerHTML=res.map(r=>'<p>'+(r.ok?'✅':'❌')+' '+r.item+' - '+r.valor+'</p>').join('');
 }
+
+// --- PWA - REGISTRA SERVICE WORKER PARA MOSTRAR BOTÃO INSTALAR ---
+if('serviceWorker' in navigator){
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('./sw.js').then(function(reg){
+      console.log('PWA GESASSISTIDA registrado:', reg.scope);
+    }).catch(function(err){
+      console.log('PWA falhou:', err);
+    });
+  });
+}
+
 window.addEventListener('load', function(){ try{ carregarLicenciamento(); }catch(e){} });
