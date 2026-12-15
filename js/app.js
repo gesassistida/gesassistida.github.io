@@ -7,10 +7,54 @@ const APPS_SCRIPT_URL = PWS.APPS_SCRIPT_URL || '';
 const PLANILHA_ID = PWS.PLANILHA_ID || '1JRvhHSw95_UbuvEgLmn5qjTkNvkqsioqk3YfN-nebww';
 const NOME_LICENCIADO_PADRAO = PWS.NOME_LICENCIADO_PADRAO || 'Cícero Torquato';
 
+// --- PWA - INSTALAR APP ---
+let deferredPrompt = null;
+let pwaInstalado = false;
+
+function atualizarBotaoInstalar(){
+  const btnLogin = document.getElementById('btn-instalar');
+  const btnMenu = document.getElementById('btn-instalar-menu');
+  const msg = document.getElementById('pwa-msg');
+  const mostrar = !!deferredPrompt && !pwaInstalado;
+  if(btnLogin) btnLogin.classList.toggle('hidden', !mostrar);
+  if(btnMenu) btnMenu.style.display = mostrar ? 'block' : 'none';
+  if(msg){
+    if(pwaInstalado) msg.innerText = '✅ App já instalado.';
+    else if(deferredPrompt) msg.innerText = '';
+    else msg.innerText = 'Para instalar: no Brave, menu ☰ > Instalar GESASSISTIDA, ou no celular menu ⋮ > Adicionar à tela inicial.';
+  }
+}
+async function instalarApp(){
+  if(!deferredPrompt){
+    const msg = document.getElementById('pwa-msg');
+    if(msg) msg.innerText = 'No Brave, clique no menu ☰ no canto superior > Instalar GESASSISTIDA. No celular, menu ⋮ > Adicionar à tela inicial.';
+    return;
+  }
+  try{
+    deferredPrompt.prompt();
+    const escolha = await deferredPrompt.userChoice;
+    if(escolha.outcome === 'accepted'){ pwaInstalado = true; }
+    deferredPrompt = null;
+    atualizarBotaoInstalar();
+  }catch(e){ console.log('Instalar falhou', e); }
+}
+window.addEventListener('beforeinstallprompt', function(e){
+  e.preventDefault();
+  deferredPrompt = e;
+  atualizarBotaoInstalar();
+});
+window.addEventListener('appinstalled', function(){
+  pwaInstalado = true;
+  deferredPrompt = null;
+  atualizarBotaoInstalar();
+});
+window.addEventListener('load', function(){
+  // Se já está rodando como app instalado, não mostra botão
+  if(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches){ pwaInstalado = true; }
+  atualizarBotaoInstalar();
+});
+
 // --- CONFIG ESPELHO DA PLANILHA EXTERNA LICENCIAMENTO_GESASSISTIDA ---
-// A=NOME_LICENCIADO | B=PLANILHA_ID_LICENCA | C=ATIVO | D=VALIDADE
-// C aceita: SIM / NÃO / ATIVO / INATIVO
-// D em branco = sem vencimento
 const LICENCIAMENTO_CONFIG = {
   nomeLicenciado: 'Cicero Torquato',
   planilhaIdLicenca: '1JRvhHSw95_UbuvEgLmn5qjTkNvkqsioqk3YfN-nebww',
@@ -250,7 +294,7 @@ function verificarSaude(){
   document.getElementById('saude-result').innerHTML=res.map(r=>'<p>'+(r.ok?'✅':'❌')+' '+r.item+' - '+r.valor+'</p>').join('');
 }
 
-// --- PWA - REGISTRA SERVICE WORKER PARA MOSTRAR BOTÃO INSTALAR ---
+// --- PWA - REGISTRA SERVICE WORKER ---
 if('serviceWorker' in navigator){
   window.addEventListener('load', function(){
     navigator.serviceWorker.register('./sw.js').then(function(reg){
