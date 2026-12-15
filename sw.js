@@ -1,5 +1,5 @@
 // GESASSISTIDA - Service Worker - PWA - Fase 1
-const CACHE_NAME = 'gesassistida-v5';
+const CACHE_NAME = 'gesassistida-v6';
 const ARQUIVOS = [
   './',
   './index.html',
