@@ -64,7 +64,7 @@ async function fazerLogin(){
   var msg=document.getElementById('login-msg');
   var btn=document.getElementById('btn-login');
   if(!email||!senha){ msg.innerText='Preencha e-mail e senha.'; return; }
-  btn.disabled=true; btn.innerText='Acessando...'; msg.innerText='Buscando senha na planilha...';
+  btn.disabled=true; btn.innerText='Acessando...'; msg.innerText='';
   try{
     var senhaHash=await hashSenhaCliente(senha);
     var r=await apiPost({acao:'validarLogin', email:email, senhaHash:senhaHash});
