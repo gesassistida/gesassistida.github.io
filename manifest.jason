@@ -1,15 +1,25 @@
 {
   "name": "GESASSISTIDA",
   "short_name": "GESASSISTIDA",
+  "description": "Sistema de gestão assistida - Reforma Tributária CBS",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#0F2A44",
   "theme_color": "#0F2A44",
   "icons": [
     {
       "src": "gesassistida-512x512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "gesassistida-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
