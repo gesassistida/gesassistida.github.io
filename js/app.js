@@ -10,10 +10,38 @@ function getAPI(){ return window.APPS_SCRIPT_URL || (window.GES_PWS && window.GE
 function apiPost(payload){
   var url = getAPI();
   if(!url) return Promise.reject(new Error('URL da API não encontrada no pws.js'));
-  return fetch(url,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)}).then(function(r){
-    if(!r.ok) throw new Error('Erro HTTP '+r.status);
-    return r.json();
-  });
+  var acao = payload.acao || '';
+  var leitura = ['validarLogin','listarEmpresas','listarUsuarios','listarFornecedores','listarNotasEntrada','listarNotasSaida','getApuracao','listarApuracoes','getDashboard','verificarSaude'].indexOf(acao) !== -1;
+  if(leitura){
+    return new Promise(function(resolve, reject){
+      var cbNome = 'gesCb_' + Date.now() + '_' + Math.floor(Math.random()*10000);
+      var qs = new URLSearchParams();
+      qs.append('acao', acao);
+      if(payload.email) qs.append('email', payload.email);
+      if(payload.senhaHash) qs.append('senhaHash', payload.senhaHash);
+      if(payload.competencia) qs.append('competencia', payload.competencia);
+      if(payload.empresaId) qs.append('empresaId', payload.empresaId);
+      qs.append('callback', cbNome);
+      var script = document.createElement('script');
+      var timeout = setTimeout(function(){
+        try{ delete window[cbNome]; if(script.parentNode) script.parentNode.removeChild(script); }catch(e){}
+        reject(new Error('Timeout - Apps Script não respondeu em 15s'));
+      }, 15000);
+      window[cbNome] = function(res){
+        clearTimeout(timeout);
+        try{ delete window[cbNome]; if(script.parentNode) script.parentNode.removeChild(script); }catch(e){}
+        resolve(res);
+      };
+      script.onerror = function(){
+        clearTimeout(timeout);
+        try{ delete window[cbNome]; }catch(e){}
+        reject(new Error('Falha ao chamar Apps Script - verifique a implantação'));
+      };
+      script.src = url + '?' + qs.toString();
+      document.head.appendChild(script);
+    });
+  }
+  return fetch(url,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)}).then(function(r){ return r.json(); });
 }
 function getEmpresaSelecionada(){ var s=document.getElementById('filtro-empresa'); return s?s.value:'TODAS'; }
 function getNomeEmpresaSelecionada(){ var s=document.getElementById('filtro-empresa'); if(!s) return 'Todas as Empresas'; if(s.value==='TODAS') return 'Todas as Empresas'; var o=s.options[s.selectedIndex]; return o?o.text:'Todas as Empresas'; }
