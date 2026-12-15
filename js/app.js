@@ -1,21 +1,37 @@
 // GESASSISTIDA - FASE 1 - GITHUB
-// Espelho do Apps Script validado.
-// Licenciamento oficial é validado no Apps Script lendo a planilha externa LICENCIAMENTO_GESASSISTIDA no Drive.
-// Aqui no GitHub (front estático) usamos a config espelho abaixo. Para trocar o licenciado, troque na planilha externa + aqui.
+// A URL do Apps Script NÃO fica aqui e NÃO fica no index.html.
+// Fica só em js/pws.js -> window.GES_PWS.APPS_SCRIPT_URL
 
-const PLANILHA_ID = '1JRvhHSw95_UbuvEgLmn5qjTkNvkqsioqk3YfN-nebww';
-const NOME_LICENCIADO_PADRAO = 'Cícero Torquato';
+const PWS = (typeof window !== 'undefined' && window.GES_PWS) ? window.GES_PWS : {};
+const APPS_SCRIPT_URL = PWS.APPS_SCRIPT_URL || '';
+const PLANILHA_ID = PWS.PLANILHA_ID || '1JRvhHSw95_UbuvEgLmn5qjTkNvkqsioqk3YfN-nebww';
+const NOME_LICENCIADO_PADRAO = PWS.NOME_LICENCIADO_PADRAO || 'Cícero Torquato';
 
 // --- CONFIG ESPELHO DA PLANILHA EXTERNA LICENCIAMENTO_GESASSISTIDA ---
 // A=NOME_LICENCIADO | B=PLANILHA_ID_LICENCA | C=ATIVO | D=VALIDADE
-// C aceita: SIM / NÃO / ATIVO / INATIVO (com ou sem acento, maiúsculo/minúsculo)
+// C aceita: SIM / NÃO / ATIVO / INATIVO
 // D em branco = sem vencimento
 const LICENCIAMENTO_CONFIG = {
-  nomeLicenciado: 'Cicero Torquato', // igual está na planilha externa
+  nomeLicenciado: 'Cicero Torquato',
   planilhaIdLicenca: '1JRvhHSw95_UbuvEgLmn5qjTkNvkqsioqk3YfN-nebww',
-  ativo: 'SIM', // SIM = libera | NÃO = bloqueia
-  validade: '' // ex: '31/12/2027' ou '' = sem vencimento
+  ativo: 'SIM',
+  validade: ''
 };
+
+function getAppsScriptUrl(){
+  return (typeof APPS_SCRIPT_URL === 'string' ? APPS_SCRIPT_URL.trim() : '') || '';
+}
+function isAppsScriptConfigurado(){
+  const u = getAppsScriptUrl();
+  return !!u && u.indexOf('script.google.com') !== -1 && u.indexOf('SEU_ID_AQUI') === -1;
+}
+async function chamarAppsScript(acao, dados){
+  const url = getAppsScriptUrl();
+  if(!url) throw new Error('Apps Script não configurado em js/pws.js');
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: acao, dados: dados || {} }) });
+  const j = await r.json();
+  return j;
+}
 
 function parseDataExpiracao(v){
   if(!v) return null;
@@ -42,7 +58,6 @@ function normalizarAtivo(valor){
 function getLicenciamento(){
   try{
     const cfg = LICENCIAMENTO_CONFIG;
-    // Se o ID da config não for o da base, considera padrão
     if(!cfg || String(cfg.planilhaIdLicenca||'').trim() !== PLANILHA_ID){
       return { nomeLicenciado: NOME_LICENCIADO_PADRAO, ativo:'ATIVO', dataExpiracaoFmt:'', expirado:false, bloqueado:false, status:'SEM_PLANILHA_EXTERNA' };
     }
@@ -69,7 +84,6 @@ function carregarLicenciamento(){
   return lic;
 }
 
-// --- DADOS LOCAIS FASE 1 (GitHub = demo, dados reais ficam no Apps Script / Planilha) ---
 let DB = JSON.parse(localStorage.getItem('gesassistida_db_v1') || 'null') || {
   usuarios: [{id:'1', email:'gesassistida@gmail.com', nome:'Administrador', perfil:'ADMIN', senha:'123456', foto:'', ativo:'ATIVO'}],
   empresas: [],
@@ -83,7 +97,7 @@ function fmt(v){ return Number(v||0).toLocaleString('pt-BR',{style:'currency',cu
 function fmtCNPJ(cnpj){ var s=String(cnpj||'').replace(/\D/g,''); if(s.length===8) s=s+'000100'; if(s.length===14) return s.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/,'$1.$2.$3/$4-$5'); return cnpj; }
 function fecharMenusAcoes(){ document.querySelectorAll('.acoes-menu').forEach(function(m){ m.classList.add('hidden'); }); }
 function toggleAcoes(event,id){ if(event) event.stopPropagation(); var menu=document.getElementById('acoes-'+id); var aberto=menu && !menu.classList.contains('hidden'); fecharMenusAcoes(); if(menu && !aberto) menu.classList.remove('hidden'); }
-let editandoUsuarioId=null, editandoEmpresaId=null, editandoEmpresaOrigem=null, editandoFornecedorId=null, usuarioLogadoAtual=null, fotoTemporaria='';
+let editandoUsuarioId=null, editandoEmpresaId=null, editandoFornecedorId=null, usuarioLogadoAtual=null, fotoTemporaria='';
 function atualizarAvatarTopo(foto, nome){
   var img=document.getElementById('avatar-foto'); var ini=document.getElementById('avatar-inicial');
   if(foto){ img.src=foto; img.classList.remove('hidden'); ini.style.display='none'; }
@@ -93,7 +107,6 @@ function fazerLogin(){
   var email=document.getElementById('login-email').value.trim().toLowerCase();
   var senha=document.getElementById('login-senha').value;
   var msg=document.getElementById('login-msg');
-  var btn=document.getElementById('btn-login');
   if(!email||!senha){ msg.innerText='Preencha e-mail e senha.'; return; }
   const lic = getLicenciamento();
   if(lic.bloqueado){
@@ -231,6 +244,7 @@ function verificarSaude(){
     {ok:true, item:'Fornecedores', valor: DB.fornecedores.length+' registro(s)'},
     {ok:true, item:'Empresa', valor: DB.empresas.length+' registro(s)'},
     {ok:!lic.bloqueado, item:'Licenciamento - LICENCIAMENTO_GESASSISTIDA', valor: lic.nomeLicenciado+' - '+lic.status+(lic.dataExpiracaoFmt?' - Validade: '+lic.dataExpiracaoFmt:' - Sem validade')},
+    {ok:isAppsScriptConfigurado(), item:'Apps Script - js/pws.js', valor: isAppsScriptConfigurado() ? 'Configurado: '+getAppsScriptUrl().substring(0,50)+'...' : 'NÃO configurado - troque SEU_ID_AQUI em js/pws.js'},
     {ok:true, item:'Busca CNPJ na Receita', valor:'BrasilAPI OK'}
   ];
   document.getElementById('saude-result').innerHTML=res.map(r=>'<p>'+(r.ok?'✅':'❌')+' '+r.item+' - '+r.valor+'</p>').join('');
