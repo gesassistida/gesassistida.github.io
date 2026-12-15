@@ -74,6 +74,10 @@ input:focus,select:focus{outline:2px solid #1e3a5f}
 .grid{width:100%;border-collapse:collapse;font-size:13px}
 .grid th{text-align:left;background:#f8fafc;padding:10px;border-bottom:1px solid #e5e7eb}
 .grid td{padding:10px;border-bottom:1px solid #f3f4f6}
+.th-ordenavel{cursor:pointer;user-select:none;white-space:nowrap}
+.th-ordenavel:hover{background:#eef2ff}
+.th-ordenavel.ordenado{background:#dbeafe;color:#1e3a5f}
+.seta-ord{font-size:10px;margin-left:4px;color:#1e3a5f}
 .fornecedor-item{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #f3f4f6}
 .fornecedor-nome{font-weight:700}
 .fornecedor-meta{font-size:12px;color:#6b7280}
@@ -127,6 +131,7 @@ input:focus,select:focus{outline:2px solid #1e3a5f}
 .btn-novo:hover{background:#15803d!important}
 .btn-acao-branco{background:#fff!important;color:#111827!important;border:1px solid #d1d5db!important;padding:10px 14px;border-radius:8px;font-weight:600;cursor:pointer;font-size:14px;display:inline-flex;align-items:center;gap:6px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
 .btn-acao-branco:hover{background:#f9fafb!important;border-color:#9ca3af!important}
+.btn-icone{width:38px!important;height:38px!important;padding:0!important;justify-content:center!important;font-size:16px!important}
 .progresso-wrap{background:#e5e7eb;border-radius:999px;height:18px;overflow:hidden;margin:10px 0}
 .progresso-barra{background:#16a34a;height:100%;width:0%;transition:width .3s;border-radius:999px}
 .grid-topo{display:flex;justify-content:space-between;align-items:center;margin:10px 0 6px 0}
