@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GESASSISTIDA</title>
-<link rel="stylesheet" href="./css/styles.css?v=4">
+<link rel="stylesheet" href="./css/styles.css?v=5">
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./gesassistida-512x512.png">
 <style>
@@ -17,8 +17,8 @@
   <div class="login-card">
     <div class="login-logo-wrap"><img src="./gesassistida-512x512.png" class="login-logo" width="140" height="140" alt="GESASSISTIDA" onerror="this.style.display='none'"></div>
     <div class="login-title">GES<span>ASSISTIDA</span></div>
-    <label>E-mail <input id="login-email" type="email" value="gesassistida@gmail.com"></label>
-    <label>Senha <input id="login-senha" type="password" value="123456"></label>
+    <label>E-mail <input id="login-email" type="email" placeholder="Digite seu e-mail" autocomplete="email"></label>
+    <label>Senha <input id="login-senha" type="password" placeholder="Digite sua senha" autocomplete="current-password"></label>
     <button id="btn-login" class="btn-primary" onclick="fazerLogin()">Entrar →</button>
     <p id="login-msg" class="login-msg"></p>
   </div>
@@ -115,7 +115,7 @@
 <label>Status <select id="for-status"><option>ATIVO</option><option>INATIVO</option></select></label><p id="msg-fornecedor"></p>
 </div><div class="modal-footer"><button onclick="fecharFormFornecedor()">Cancelar</button><button class="btn-novo" onclick="salvarFornecedorFront()">Salvar</button></div></div></div>
 
-<script src="./js/pws.js?v=4"></script>
-<script src="./js/app.js?v=4"></script>
+<script src="./js/pws.js?v=5"></script>
+<script src="./js/app.js?v=5"></script>
 </body>
 </html>
