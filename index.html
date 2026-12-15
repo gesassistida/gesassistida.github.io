@@ -4,12 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GESASSISTIDA</title>
-<link rel="stylesheet" href="./css/styles.css?v=5">
+<link rel="stylesheet" href="./css/styles.css?v=6">
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./gesassistida-512x512.png">
 <style>
 .login-logo{width:140px!important;height:140px!important;max-width:140px;max-height:140px;object-fit:cover;display:block;margin:0 auto 12px}
 .logo-img{width:64px!important;height:64px!important;max-width:64px;max-height:64px;object-fit:cover}
+.btn-instalar{width:100%;margin-top:10px;background:#fff;color:#0F2A44;border:1.5px solid #0F2A44;padding:12px;border-radius:10px;cursor:pointer;font-weight:800;font-size:14px}
+.btn-instalar.hidden{display:none}
 </style>
 </head>
 <body>
@@ -20,7 +22,9 @@
     <label>E-mail <input id="login-email" type="email" placeholder="Digite seu e-mail" autocomplete="email"></label>
     <label>Senha <input id="login-senha" type="password" placeholder="Digite sua senha" autocomplete="current-password"></label>
     <button id="btn-login" class="btn-primary" onclick="fazerLogin()">Entrar →</button>
+    <button id="btn-instalar" class="btn-instalar hidden" onclick="instalarApp()">⬇️ Instalar App</button>
     <p id="login-msg" class="login-msg"></p>
+    <p id="pwa-msg" style="font-size:12px;color:#6B7280;margin-top:8px"></p>
   </div>
 </div>
 
@@ -42,7 +46,7 @@
         <select id="competencia"><option>01/2027</option><option>02/2027</option><option>12/2026</option></select>
         <div class="user-menu-wrap">
           <div class="user-top" id="user-top-btn"><div id="avatar-wrap"><img id="avatar-foto" class="avatar-foto hidden" alt=""><div id="avatar-inicial" class="avatar-inicial">A</div></div><div class="user-top-info"><b id="nome-top">Usuário</b><small id="perfil-top">Perfil</small></div><span>▾</span></div>
-          <div id="user-dropdown" class="user-dropdown hidden"><button onclick="abrirMeuPerfil()" class="user-dropdown-item">👤 Meu perfil / foto</button><button class="user-dropdown-item perigo" onclick="sair()">🚪 Sair</button></div>
+          <div id="user-dropdown" class="user-dropdown hidden"><button onclick="abrirMeuPerfil()" class="user-dropdown-item">👤 Meu perfil / foto</button><button onclick="instalarApp()" class="user-dropdown-item" id="btn-instalar-menu">⬇️ Instalar App</button><button class="user-dropdown-item perigo" onclick="sair()">🚪 Sair</button></div>
         </div>
       </div>
     </header>
@@ -115,7 +119,7 @@
 <label>Status <select id="for-status"><option>ATIVO</option><option>INATIVO</option></select></label><p id="msg-fornecedor"></p>
 </div><div class="modal-footer"><button onclick="fecharFormFornecedor()">Cancelar</button><button class="btn-novo" onclick="salvarFornecedorFront()">Salvar</button></div></div></div>
 
-<script src="./js/pws.js?v=5"></script>
-<script src="./js/app.js?v=5"></script>
+<script src="./js/pws.js?v=6"></script>
+<script src="./js/app.js?v=6"></script>
 </body>
 </html>
