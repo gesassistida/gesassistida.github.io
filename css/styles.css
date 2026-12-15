@@ -26,19 +26,23 @@ body{margin:0;font-family:Inter,Arial,sans-serif;background:#F3F5F7;color:#0F2A4
 .menu-icon{font-size:20px;flex-shrink:0;width:24px;text-align:center}
 .menu-label{opacity:0;transition:opacity .2s;white-space:nowrap}
 .sidebar:hover .menu-label{opacity:1}
-.main{margin-left:84px;flex:1;padding:24px;transition:margin-left .25s ease;overflow:visible;min-width:0}
+.main{margin-left:84px;flex:1;padding:24px 24px 60px;transition:margin-left .25s ease;overflow:visible;min-width:0;min-height:100vh;position:relative}
 .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .topbar h1{font-size:28px;margin:0;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .topbar-right{display:flex;align-items:center;gap:12px;flex-shrink:0}
 .user-menu-wrap{position:relative}
 .user-top{display:flex;align-items:center;gap:10px;background:#fff;padding:6px 12px 6px 6px;border-radius:30px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.08);white-space:nowrap}
 .avatar-inicial{width:38px;height:38px;border-radius:50%;background:#0F2A44;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0}
+.avatar-foto{width:38px;height:38px;border-radius:50%;object-fit:cover;display:block}
+.avatar-foto.hidden{display:none}
 .user-top-info{display:flex;flex-direction:column;line-height:1.2}
 .user-top-info b{font-size:14px}
 .user-top-info small{font-size:11px;color:#6B7280}
-.user-dropdown{position:absolute;right:0;top:calc(100% + 8px);background:#fff;border:1px solid #E5E7EB;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.18);min-width:180px;z-index:999}
+.user-dropdown{position:absolute;right:0;top:calc(100% + 8px);background:#fff;border:1px solid #E5E7EB;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.18);min-width:200px;z-index:999;overflow:hidden}
 .user-dropdown.hidden{display:none}
-.user-dropdown-item{display:block;width:100%;text-align:left;background:#fff;color:#D32F2F;border:0;padding:13px 14px;cursor:pointer;font-weight:600}
+.user-dropdown-item{display:block;width:100%;text-align:left;background:#fff;color:#0F2A44;border:0;padding:13px 14px;cursor:pointer;font-weight:600}
+.user-dropdown-item.perigo{color:#D32F2F}
+.user-dropdown-item:hover{background:#F3F5F7}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:20px 0}
 .card{background:#fff;padding:16px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.06);min-width:0}
 .card small{color:#6B7280}
@@ -49,7 +53,7 @@ button{background:#0F2A44;color:#fff;border:0;padding:10px 16px;border-radius:8p
 input,select{display:block;width:100%;padding:12px;margin:6px 0 14px;border:1px solid #ddd;border-radius:10px;font-size:14px}
 .grid{width:100%;border-collapse:collapse;font-size:14px;min-width:600px}
 .grid th{background:#F3F5F7;text-align:left;padding:14px 10px;text-transform:uppercase;font-size:13px;border-bottom:2px solid #E5E7EB;white-space:nowrap}
-.grid td{padding:12px 10px;border-bottom:1px solid #eee}
+.grid td{padding:12px 10px;border-bottom:1px solid #eee;vertical-align:middle}
 .acoes-wrap{position:relative;display:inline-block}
 .btn-acoes{background:transparent;color:#0F2A44;border:0;font-size:22px;line-height:1;padding:4px 10px;cursor:pointer;border-radius:8px;font-weight:900;letter-spacing:2px}
 .btn-acoes:hover{background:#F3F5F7}
@@ -62,6 +66,18 @@ input,select{display:block;width:100%;padding:12px;margin:6px 0 14px;border:1px 
 .fornecedor-item:last-child{border-bottom:0}
 .fornecedor-item .fornecedor-nome{font-weight:700}
 .fornecedor-item .fornecedor-meta{font-size:13px;color:#6B7280}
+.foto-upload-wrap{display:flex;gap:14px;align-items:center;background:#F9FAFB;border:1px dashed #D1D5DB;border-radius:12px;padding:12px;margin-bottom:14px}
+.foto-preview{width:72px;height:72px;border-radius:50%;object-fit:cover;flex-shrink:0}
+.foto-preview.hidden{display:none}
+.foto-preview-inicial{width:72px;height:72px;border-radius:50%;background:#E5E7EB;display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0}
+.foto-preview-inicial.hidden{display:none}
+.btn-foto{display:inline-block!important;width:auto!important;background:#0F2A44;color:#fff;padding:9px 14px;border-radius:8px;cursor:pointer;font-size:13px;margin:0 0 6px!important}
+.btn-remover-foto{background:transparent!important;color:#D32F2F!important;border:0!important;padding:4px 0!important;font-size:13px;cursor:pointer}
+.foto-hint{font-size:12px;color:#6B7280;margin:4px 0 0;font-weight:400}
+.avatar-lista{width:40px;height:40px;border-radius:50%;object-fit:cover;display:block}
+.avatar-lista-inicial{width:40px;height:40px;border-radius:50%;background:#0F2A44;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800}
+.rodape-licenca{position:fixed;bottom:0;left:84px;right:0;background:#fff;border-top:1px solid #E5E7EB;padding:10px 24px;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#0F2A44;z-index:90}
+.rodape-versao{color:#9CA3AF;font-size:12px}
 .modal-overlay{position:fixed;inset:0;background:rgba(15,42,68,.6);display:flex;align-items:center;justify-content:center;z-index:2000;padding:16px}
 .modal-overlay.hidden{display:none}
 .modal-box{background:#fff;width:100%;max-width:520px;max-height:90vh;display:flex;flex-direction:column;border-radius:16px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.35)}
@@ -69,4 +85,4 @@ input,select{display:block;width:100%;padding:12px;margin:6px 0 14px;border:1px 
 .modal-body{padding:18px 20px;overflow-y:auto}
 .modal-body label{font-size:13px;font-weight:700}
 .modal-footer{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid #E5E7EB;background:#F9FAFB}
-@media(max-width:768px){#app-conteudo{display:block}.sidebar{width:100%;position:relative;min-height:auto;padding:16px;overflow:visible}.sidebar:hover{width:100%}.sidebar .logo-text,.menu-label{opacity:1}.main{margin-left:0}.user-top-info{display:none}.topbar{flex-wrap:wrap}.modal-box{max-height:92vh}}
+@media(max-width:768px){#app-conteudo{display:block}.sidebar{width:100%;position:relative;min-height:auto;padding:16px;overflow:visible}.sidebar:hover{width:100%}.sidebar .logo-text,.menu-label{opacity:1}.main{margin-left:0;padding-bottom:60px}.user-top-info{display:none}.topbar{flex-wrap:wrap}.modal-box{max-height:92vh}.rodape-licenca{left:0;flex-direction:column;gap:2px;text-align:center}}
