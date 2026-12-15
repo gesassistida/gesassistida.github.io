@@ -4,7 +4,7 @@ body{margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:#f3f4f6;co
 .login-wrapper{display:flex;min-height:100vh;align-items:center;justify-content:center;background:#1e3a5f;padding:20px}
 .login-card{background:#fff;border-radius:16px;padding:28px;width:100%;max-width:380px;box-shadow:0 20px 40px rgba(0,0,0,.2)}
 .login-logo-wrap{text-align:center}
-.login-logo{border-radius:50%}
+.login-logo{border-radius:50%;width:56px;height:56px;object-fit:cover}
 .login-title{text-align:center;font-size:28px;font-weight:900;letter-spacing:1px;margin:10px 0 20px}
 .login-title span{color:#1e3a5f}
 .login-card label{display:block;font-size:13px;font-weight:600;margin-bottom:14px}
@@ -77,7 +77,8 @@ input:focus,select:focus{outline:2px solid #1e3a5f}
 .th-ordenavel{cursor:pointer;user-select:none;white-space:nowrap}
 .th-ordenavel:hover{background:#eef2ff}
 .th-ordenavel.ordenado{background:#dbeafe;color:#1e3a5f}
-.seta-ord{font-size:10px;margin-left:4px;color:#1e3a5f}
+.seta-ord{font-size:10px;margin-left:4px;color:#1e3a5f;opacity:.6}
+.th-ordenavel.ordenado .seta-ord{opacity:1}
 .fornecedor-item{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #f3f4f6}
 .fornecedor-nome{font-weight:700}
 .fornecedor-meta{font-size:12px;color:#6b7280}
