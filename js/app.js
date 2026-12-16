@@ -1,3 +1,34 @@
+// Usa a URL do pws.js - não usa google.script.run no GitHub
+function chamarBackend(funcao, params){
+  var url = (window.GES_PWS && window.GES_PWS.APPS_SCRIPT_URL) || window.APPS_SCRIPT_URL;
+  return fetch(url, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({funcao: funcao, params: params || {}})
+  }).then(function(r){ return r.json(); });
+}
+
+// Compatibilidade: cria um google.script.run falso que usa o fetch acima
+if(typeof google === 'undefined'){
+  window.google = { script: { run: {} } };
+  var _metodos = ['fazerLogin','listarEmpresas','listarUsuarios','listarFornecedores','listarNotasEntrada','listarNotasSaida','carregarDashboard','carregarApuracao','listarCompetencias','verificarSaude','salvarEmpresa','salvarUsuario','salvarFornecedor','salvarNotaEntrada','salvarNotaSaida','excluirEmpresa','excluirUsuario','excluirFornecedor','excluirNotaEntrada','excluirNotaSaida','buscarCNPJReceita','buscarCEP','importarNotasXml','importarFornecedoresXml'];
+  _metodos.forEach(function(nome){
+    window.google.script.run[nome] = function(){
+      var args = Array.prototype.slice.call(arguments);
+      var self = window.google.script.run;
+      var ok = self._ok, fail = self._fail;
+      self._ok = null; self._fail = null;
+      var params = args.length === 1 ? args[0] : args;
+      // carregarDashboard / carregarApuracao vinham com 2 args
+      if(nome === 'carregarDashboard' || nome === 'carregarApuracao'){
+        params = {empresaId: args[0], competencia: args[1]};
+      }
+      chamarBackend(nome, params).then(function(res){ if(ok) ok(res); }).catch(function(e){ if(fail) fail(e); });
+    };
+  });
+  window.google.script.run.withSuccessHandler = function(cb){ window.google.script.run._ok = cb; return window.google.script.run; };
+  window.google.script.run.withFailureHandler = function(cb){ window.google.script.run._fail = cb; return window.google.script.run; };
+}
 var USUARIO_LOGADO=null, USUARIO_LOGADO_EMAIL='', dadosCache={notasEntrada:[],notasSaida:[],fornecedores:[],empresas:[],usuarios:[],apuracao:[]}, ordenacaoAtual={}, loginEmAndamento=false;
 function getEl(id){ return document.getElementById(id); }
 function getVal(id){ var e=getEl(id); return e?e.value:''; }
