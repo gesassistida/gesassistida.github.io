@@ -1,6 +1,6 @@
 // js/app.js - GESASSISTIDA - COMPLETO
-// GitHub: usa JSONP por GET para leitura (evita o 302 do POST que perde o corpo)
-// Apps Script: usa google.script.run
+// GitHub: POST para o doPost do Code.gs (o 302 do Apps Script preserva o corpo via user_content_key)
+// Apps Script: google.script.run
 
 // ===== CONFIG - PADRÃO ORIGINAL =====
 window.GES_PWS = window.GES_PWS || {};
@@ -19,6 +19,8 @@ function fmtMoeda(v){ return Number(v||0).toLocaleString('pt-BR',{style:'currenc
 function fmtNum(v){ return Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
 function fmtCnpj(v){ v=String(v||'').replace(/\D/g,''); if(v.length===14) return v.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/,'$1.$2.$3/$4-$5'); return v; }
 function el(id){ return document.getElementById(id); }
+function loginScreenEl(){ return el('tela-login') || el('loginScreen') || el('login') || el('telaLogin'); }
+function appScreenEl(){ return el('app-conteudo') || el('appScreen') || el('app') || el('appConteudo'); }
 function getAppsScriptUrl(){ return (window.GES_PWS && window.GES_PWS.APPS_SCRIPT_URL) || window.APPS_SCRIPT_URL || ''; }
 function estaNoAppsScript(){
   try{
@@ -36,7 +38,7 @@ async function sha256Hex(str){
   }catch(e){ return ''; }
 }
 
-// ===== BACKEND UNIVERSAL - CORRIGIDO: JSONP PARA LEITURA NO GITHUB =====
+// ===== BACKEND UNIVERSAL - CORRIGIDO: POST PARA TUDO NO GITHUB =====
 function chamarBackend(funcao, params){
   params = params || {};
   if(usuarioLogado && usuarioLogado.email) params.usuarioLogado = usuarioLogado.email;
@@ -52,35 +54,17 @@ function chamarBackend(funcao, params){
     });
   }
   var url = getAppsScriptUrl();
-  // Ações de leitura no GitHub: JSONP por GET, sem o 302 do POST
-  var acoesLeitura = ['validarLogin','listarEmpresas','listarUsuarios','listarFornecedores','listarNotasEntrada','listarNotasSaida','getApuracao','listarApuracoes','getDashboard','verificarSaude','buscarCNPJReceita','buscarCEP'];
-  if(acoesLeitura.indexOf(funcao)!==-1){
-    return new Promise(function(resolve, reject){
-      var cbName = 'cb_' + Date.now() + '_' + Math.floor(Math.random()*10000);
-      window[cbName] = function(data){ try{ delete window[cbName]; }catch(e){} var s=document.getElementById(cbName); if(s) s.remove(); resolve(data); };
-      var qs = new URLSearchParams();
-      qs.set('acao', funcao);
-      qs.set('callback', cbName);
-      Object.keys(params).forEach(function(k){
-        var v = params[k];
-        if(v==null) return;
-        if(typeof v === 'object') qs.set(k, JSON.stringify(v));
-        else qs.set(k, String(v));
-      });
-      var script = document.createElement('script');
-      script.id = cbName;
-      script.src = url + (url.indexOf('?')===-1 ? '?' : '&') + qs.toString();
-      script.onerror = function(){ try{ delete window[cbName]; }catch(e){} script.remove(); reject(new Error('Falha JSONP')); };
-      document.head.appendChild(script);
-      setTimeout(function(){ if(window[cbName]){ try{ delete window[cbName]; }catch(e){} var s2=document.getElementById(cbName); if(s2) s2.remove(); reject(new Error('Timeout JSONP')); } }, 20000);
-    });
-  }
-  // Ações de escrita: POST
   var payload = Object.assign({}, params, {acao: funcao});
-  return fetch(url, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(payload) })
+  // POST para o doPost. O fetch segue o 302 para o echo e devolve o JSON.
+  return fetch(url, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(payload), redirect:'follow' })
     .then(function(resp){ return resp.text(); })
     .then(function(txt){
-      try{ return JSON.parse(txt); }catch(e){ return {ok:false, msg:'Resposta inválida do servidor'}; }
+      try{ return JSON.parse(txt); }
+      catch(e){
+        // Se veio HTML em vez de JSON, é porque o doPost não entendeu - devolve erro legível
+        if(txt && txt.indexOf('<html')!==-1) return {ok:false, msg:'Servidor devolveu HTML em vez de JSON. Confira o Deploy do Apps Script.'};
+        return {ok:false, msg:'Resposta inválida do servidor'};
+      }
     });
 }
 
@@ -99,13 +83,20 @@ function showScreen(nome){
   if(nome==='usuarios') listarUsuariosGrid();
 }
 
+function getLoginFields(){
+  var tela = loginScreenEl();
+  var emailEl = el('loginEmail') || el('email') || (tela ? tela.querySelector('input[type="email"]') : null) || document.querySelector('input[type="email"]');
+  var senhaEl = el('loginSenha') || el('senha') || el('password') || (tela ? tela.querySelector('input[type="password"]') : null) || document.querySelector('input[type="password"]');
+  var btn = el('btnLogin') || el('btn-entrar') || el('btnEntrar') || (tela ? tela.querySelector('button') : null) || document.querySelector('#tela-login button');
+  return {emailEl:emailEl, senhaEl:senhaEl, btn:btn};
+}
+
 async function fazerLogin(){
-  var emailEl = el('loginEmail') || el('email') || document.querySelector('input[type="email"]');
-  var senhaEl = el('loginSenha') || el('senha') || el('password') || document.querySelector('input[type="password"]');
-  var email = emailEl ? emailEl.value.trim() : '';
-  var senha = senhaEl ? senhaEl.value : '';
+  var f = getLoginFields();
+  var email = f.emailEl ? f.emailEl.value.trim() : '';
+  var senha = f.senhaEl ? f.senhaEl.value : '';
   if(!email || !senha){ alert('Informe e-mail e senha'); return; }
-  var btn = el('btnLogin');
+  var btn = f.btn;
   var txtAntigo = btn ? btn.textContent : '';
   if(btn){ btn.disabled = true; btn.textContent = 'Entrando...'; }
   try{
@@ -114,10 +105,10 @@ async function fazerLogin(){
     if(!r || !r.ok){ alert((r && r.msg) ? r.msg : 'Login falhou'); return; }
     usuarioLogado = r.usuario || {email:email, nome:email};
     licInfo = r.lic;
-    var loginScreen = el('loginScreen') || el('login');
-    var appScreen = el('appScreen') || el('app');
-    if(loginScreen) loginScreen.style.display='none';
-    if(appScreen) appScreen.style.display='block';
+    var ls = loginScreenEl();
+    var ap = appScreenEl();
+    if(ls){ ls.classList.add('hidden'); ls.style.display='none'; }
+    if(ap){ ap.classList.remove('hidden'); ap.style.display='block'; }
     var nomeEl = el('usuarioNome');
     if(nomeEl) nomeEl.textContent = usuarioLogado.nome || usuarioLogado.email;
     await carregarEmpresasSelect();
@@ -134,10 +125,10 @@ window.chamarBackend = chamarBackend;
 
 function sair(){
   usuarioLogado = null;
-  var loginScreen = el('loginScreen') || el('login');
-  var appScreen = el('appScreen') || el('app');
-  if(appScreen) appScreen.style.display='none';
-  if(loginScreen) loginScreen.style.display='block';
+  var ls = loginScreenEl();
+  var ap = appScreenEl();
+  if(ap){ ap.classList.add('hidden'); ap.style.display='none'; }
+  if(ls){ ls.classList.remove('hidden'); ls.style.display='block'; }
 }
 window.sair = sair;
 window.logout = sair;
@@ -381,8 +372,8 @@ async function buscarCNPJReceita(cnpj){ return await chamarBackend('buscarCNPJRe
 async function buscarCEP(cep){ return await chamarBackend('buscarCEP', {cep:cep}); }
 
 document.addEventListener('DOMContentLoaded', function(){
-  var btnLogin = el('btnLogin');
-  if(btnLogin) btnLogin.addEventListener('click', fazerLogin);
+  var f = getLoginFields();
+  if(f.btn) f.btn.addEventListener('click', fazerLogin);
   var btnSair = el('btnSair');
   if(btnSair) btnSair.addEventListener('click', sair);
   document.querySelectorAll('.nav-item').forEach(function(n){
@@ -390,6 +381,5 @@ document.addEventListener('DOMContentLoaded', function(){
   });
   var fileInput = el('xmlInput');
   if(fileInput) fileInput.addEventListener('change', function(e){ importarXmlFiles(e.target.files); });
-  var senhaEl = el('loginSenha');
-  if(senhaEl) senhaEl.addEventListener('keydown', function(e){ if(e.key==='Enter') fazerLogin(); });
+  if(f.senhaEl) f.senhaEl.addEventListener('keydown', function(e){ if(e.key==='Enter') fazerLogin(); });
 });
