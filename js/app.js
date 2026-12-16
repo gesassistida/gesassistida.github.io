@@ -1,10 +1,10 @@
-// js/app.js - GESASSISTIDA - COMPLETO - CORRIGIDO
+// js/app.js - GESASSISTIDA - COMPLETO
 // Roda no GitHub (fetch) e no Apps Script (google.script.run)
 // Fase 2: CBS REAL - se não achar <vCBS>, valorCbs=0, aliquota=0, flag SEM_CBS. NUNCA chuta 1%.
 
-// ===== CONFIG - CORRIGIDO: URL vem só do js/pws.js, NÃO define aqui =====
+// ===== CONFIG =====
 window.GES_PWS = window.GES_PWS || {};
-// NÃO colocar APPS_SCRIPT_URL aqui, senão sobrescreve a do pws.js
+window.GES_PWS.APPS_SCRIPT_URL = window.GES_PWS.APPS_SCRIPT_URL || window.APPS_SCRIPT_URL || 'https://script.google.com/macros/s/SEU_ID/exec';
 
 // ===== BACKEND UNIVERSAL - GitHub + Apps Script =====
 function chamarBackend(funcao, params){
@@ -20,12 +20,8 @@ function chamarBackend(funcao, params){
       }
     });
   }
-  // No GitHub - URL vem do js/pws.js
-  var url = (window.GES_PWS && window.GES_PWS.APPS_SCRIPT_URL) || window.APPS_SCRIPT_URL || '';
-  if(!url){
-    alert('URL do Apps Script não encontrada no js/pws.js. Confere se o pws.js está antes do app.js no index.html');
-    return Promise.reject(new Error('Sem URL no pws.js'));
-  }
+  // No GitHub
+  var url = window.GES_PWS.APPS_SCRIPT_URL;
   var acao = funcao;
   if(funcao === 'fazerLogin') acao = 'validarLogin';
   if(funcao === 'carregarDashboard') acao = 'getDashboard';
@@ -39,8 +35,7 @@ function chamarBackend(funcao, params){
     else p = { valor: params };
   }
   var body = Object.assign({}, p || {}, { acao: acao, dados: p || {} });
-  // CORRIGIDO: não manda senha pura como senhaHash
-  if(acao === 'validarLogin'){ body.email = p.email; body.senha = p.senha; body.senhaHash = p.senhaHash || ''; }
+  if(acao === 'validarLogin'){ body.email = p.email; body.senha = p.senha; body.senhaHash = ''; }
   if(acao === 'buscarCNPJReceita') body.cnpj = p.cnpj;
   if(acao === 'buscarCEP') body.cep = p.cep;
   if(acao === 'getApuracao' || acao === 'getDashboard'){ body.competencia = p.competencia; body.empresaId = p.empresaId || 'TODAS'; }
@@ -50,7 +45,6 @@ function chamarBackend(funcao, params){
 }
 
 function getVal(id){ var el = document.getElementById(id); return el ? el.value : ''; }
-function getValMulti(ids){ for(var i=0;i<ids.length;i++){ var v = getVal(ids[i]); if(v) return v; } return ''; }
 function setVal(id, v){ var el = document.getElementById(id); if(el) el.value = v || ''; }
 function num(v){ var n = Number(String(v || '').replace(',', '.')); return isNaN(n) ? 0 : n; }
 
@@ -255,11 +249,9 @@ function carregarApuracao(){
   var emp = window.empresaSelecionada || 'TODAS';
   return chamarBackend('getApuracao', { competencia: comp, empresaId: emp });
 }
-// CORRIGIDO: aceita id diferente e aceita ser chamado com parametros
-function fazerLogin(emailParam, senhaParam){
-  var email = emailParam || getValMulti(['login-email','f-email','email','input-email','usuario']);
-  var senha = senhaParam || getValMulti(['login-senha','f-senha','senha','input-senha','password']);
-  if(!email || !senha){ alert('Informe e-mail e senha'); return Promise.resolve({ ok:false, msg:'Informe e-mail e senha' }); }
+function fazerLogin(){
+  var email = getVal('login-email') || getVal('f-email');
+  var senha = getVal('login-senha') || getVal('f-senha');
   return chamarBackend('fazerLogin', { email: email, senha: senha });
 }
 
