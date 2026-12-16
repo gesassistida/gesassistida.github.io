@@ -1,10 +1,22 @@
 // Usa a URL do pws.js - não usa google.script.run no GitHub
 function chamarBackend(funcao, params){
   var url = (window.GES_PWS && window.GES_PWS.APPS_SCRIPT_URL) || window.APPS_SCRIPT_URL;
+  var acao = funcao;
+  if(funcao === 'fazerLogin') acao = 'validarLogin';
+  if(funcao === 'carregarDashboard') acao = 'getDashboard';
+  if(funcao === 'carregarApuracao') acao = 'getApuracao';
+  if(funcao === 'listarCompetencias') acao = 'listarApuracoes';
+  var body = Object.assign({}, params || {}, {acao: acao, dados: params || {}});
+  // o validarLogin do seu Code.gs espera email/senha no topo
+  if(acao === 'validarLogin'){
+    body.email = params.email;
+    body.senha = params.senha;
+    body.senhaHash = params.senhaHash || params.senha;
+  }
   return fetch(url, {
     method: 'POST',
     headers: {'Content-Type': 'text/plain;charset=utf-8'},
-    body: JSON.stringify({funcao: funcao, params: params || {}})
+    body: JSON.stringify(body)
   }).then(function(r){ return r.json(); });
 }
 
