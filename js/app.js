@@ -1,5 +1,6 @@
 // js/app.js - GESASSISTIDA - COMPLETO
-// Roda no GitHub (fetch + JSONP) e no Apps Script (google.script.run)
+// GitHub: usa JSONP por GET para leitura (evita o 302 do POST que perde o corpo)
+// Apps Script: usa google.script.run
 
 // ===== CONFIG - PADRÃO ORIGINAL =====
 window.GES_PWS = window.GES_PWS || {};
@@ -27,8 +28,15 @@ function estaNoAppsScript(){
   }catch(e){}
   return false;
 }
+async function sha256Hex(str){
+  try{
+    var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+    var arr = Array.from(new Uint8Array(buf));
+    return arr.map(function(b){ return b.toString(16).padStart(2,'0'); }).join('');
+  }catch(e){ return ''; }
+}
 
-// ===== BACKEND UNIVERSAL - CORRIGIDO: POST + FALLBACK JSONP =====
+// ===== BACKEND UNIVERSAL - CORRIGIDO: JSONP PARA LEITURA NO GITHUB =====
 function chamarBackend(funcao, params){
   params = params || {};
   if(usuarioLogado && usuarioLogado.email) params.usuarioLogado = usuarioLogado.email;
@@ -44,33 +52,35 @@ function chamarBackend(funcao, params){
     });
   }
   var url = getAppsScriptUrl();
+  // Ações de leitura no GitHub: JSONP por GET, sem o 302 do POST
+  var acoesLeitura = ['validarLogin','listarEmpresas','listarUsuarios','listarFornecedores','listarNotasEntrada','listarNotasSaida','getApuracao','listarApuracoes','getDashboard','verificarSaude','buscarCNPJReceita','buscarCEP'];
+  if(acoesLeitura.indexOf(funcao)!==-1){
+    return new Promise(function(resolve, reject){
+      var cbName = 'cb_' + Date.now() + '_' + Math.floor(Math.random()*10000);
+      window[cbName] = function(data){ try{ delete window[cbName]; }catch(e){} var s=document.getElementById(cbName); if(s) s.remove(); resolve(data); };
+      var qs = new URLSearchParams();
+      qs.set('acao', funcao);
+      qs.set('callback', cbName);
+      Object.keys(params).forEach(function(k){
+        var v = params[k];
+        if(v==null) return;
+        if(typeof v === 'object') qs.set(k, JSON.stringify(v));
+        else qs.set(k, String(v));
+      });
+      var script = document.createElement('script');
+      script.id = cbName;
+      script.src = url + (url.indexOf('?')===-1 ? '?' : '&') + qs.toString();
+      script.onerror = function(){ try{ delete window[cbName]; }catch(e){} script.remove(); reject(new Error('Falha JSONP')); };
+      document.head.appendChild(script);
+      setTimeout(function(){ if(window[cbName]){ try{ delete window[cbName]; }catch(e){} var s2=document.getElementById(cbName); if(s2) s2.remove(); reject(new Error('Timeout JSONP')); } }, 20000);
+    });
+  }
+  // Ações de escrita: POST
   var payload = Object.assign({}, params, {acao: funcao});
-  // 1. Tenta POST
   return fetch(url, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(payload) })
     .then(function(resp){ return resp.text(); })
     .then(function(txt){
-      try{ return JSON.parse(txt); }catch(e){ throw new Error('POST retornou inválido'); }
-    })
-    .catch(function(){
-      // 2. Fallback JSONP via GET - usa o doGet do Code.gs que já existe
-      return new Promise(function(resolve, reject){
-        var cbName = 'cb_' + Date.now() + '_' + Math.floor(Math.random()*10000);
-        window[cbName] = function(data){ try{ delete window[cbName]; }catch(e){} var s=document.getElementById(cbName); if(s) s.remove(); resolve(data); };
-        var qs = new URLSearchParams();
-        qs.set('acao', funcao);
-        qs.set('callback', cbName);
-        Object.keys(params).forEach(function(k){
-          var v = params[k];
-          if(typeof v === 'object') qs.set(k, JSON.stringify(v));
-          else qs.set(k, String(v));
-        });
-        var script = document.createElement('script');
-        script.id = cbName;
-        script.src = url + (url.indexOf('?')===-1 ? '?' : '&') + qs.toString();
-        script.onerror = function(){ try{ delete window[cbName]; }catch(e){} script.remove(); reject(new Error('Falha JSONP')); };
-        document.head.appendChild(script);
-        setTimeout(function(){ if(window[cbName]){ try{ delete window[cbName]; }catch(e){} var s2=document.getElementById(cbName); if(s2) s2.remove(); reject(new Error('Timeout JSONP')); } }, 15000);
-      });
+      try{ return JSON.parse(txt); }catch(e){ return {ok:false, msg:'Resposta inválida do servidor'}; }
     });
 }
 
@@ -99,7 +109,8 @@ async function fazerLogin(){
   var txtAntigo = btn ? btn.textContent : '';
   if(btn){ btn.disabled = true; btn.textContent = 'Entrando...'; }
   try{
-    var r = await chamarBackend('validarLogin', {email:email, senha:senha});
+    var senhaHash = await sha256Hex(senha);
+    var r = await chamarBackend('validarLogin', {email:email, senha:senha, senhaHash:senhaHash});
     if(!r || !r.ok){ alert((r && r.msg) ? r.msg : 'Login falhou'); return; }
     usuarioLogado = r.usuario || {email:email, nome:email};
     licInfo = r.lic;
@@ -117,7 +128,6 @@ async function fazerLogin(){
     if(btn){ btn.disabled = false; btn.textContent = txtAntigo || 'Entrar'; }
   }
 }
-// Alias para o index.html que pode chamar login() em vez de fazerLogin()
 window.fazerLogin = fazerLogin;
 window.login = fazerLogin;
 window.chamarBackend = chamarBackend;
