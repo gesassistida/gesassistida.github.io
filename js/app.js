@@ -3,7 +3,7 @@ function chamarBackend(funcao, params){
   var url = (window.GES_PWS && window.GES_PWS.APPS_SCRIPT_URL) || window.APPS_SCRIPT_URL;
   return fetch(url, {
     method: 'POST',
-    headers: {'Content-Type': 'application/json'},
+    headers: {'Content-Type': 'text/plain;charset=utf-8'},
     body: JSON.stringify({funcao: funcao, params: params || {}})
   }).then(function(r){ return r.json(); });
 }
