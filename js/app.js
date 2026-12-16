@@ -55,7 +55,23 @@ function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,
 function scoreCor(s){ if(s==='VERDE') return '#22c55e'; if(s==='AMARELO') return '#eab308'; if(s==='VERMELHO') return '#ef4444'; return '#9ca3af'; }
 function getCompetenciaAtual(){ var el=getEl('competencia'); return el?fmtCompetenciaFront(el.value):''; }
 function corrigirAlinhamentoCabecalhos(){ document.querySelectorAll('table thead th').forEach(function(th){ var t=th.textContent.trim().toUpperCase(); if(t.indexOf('DÉBITO')!==-1||t.indexOf('CRÉDITO')!==-1||t.indexOf('TRAVADO')!==-1||t.indexOf('SALDO')!==-1||t.indexOf('VALOR')!==-1||t.indexOf('CBS')!==-1) th.style.textAlign='right'; else if(t==='AÇÕES') th.style.textAlign='center'; else th.style.textAlign='left'; }); }
-function carregarCompetencias(){ var empSel=getVal('filtro-empresa')||'TODAS'; var sel=getEl('competencia'); if(!sel) return; var atual=sel.value; google.script.run.withSuccessHandler(function(lista){ lista=lista||[]; sel.innerHTML=''; if(!lista.length){ var o=document.createElement('option'); o.value=''; o.textContent='Sem competência'; sel.appendChild(o); return; } lista.forEach(function(c){ var opt=document.createElement('option'); opt.value=c; opt.textContent=c; sel.appendChild(opt); }); sel.value=(atual && lista.indexOf(fmtCompetenciaFront(atual))!==-1)?fmtCompetenciaFront(atual):lista[0]; corrigirAlinhamentoCabecalhos(); carregarDashboard(); carregarApuracao(); }).listarCompetencias(empSel); }
+function carregarCompetencias(){
+  var empSel=getVal('filtro-empresa')||'TODAS';
+  var sel=getEl('competencia');
+  if(!sel) return;
+  var atual=sel.value;
+  google.script.run.withSuccessHandler(function(lista){
+    lista=(lista||[]).map(function(c){
+      if(typeof c === 'object' && c !== null) return c.competencia || c.nome || c.valor || c.comp || '';
+      return c;
+    }).filter(function(c){ return !!c; });
+    sel.innerHTML='';
+    if(!lista.length){ var o=document.createElement('option'); o.value=''; o.textContent='Sem competência'; sel.appendChild(o); return; }
+    lista.forEach(function(c){ var opt=document.createElement('option'); opt.value=c; opt.textContent=c; sel.appendChild(opt); });
+    sel.value=(atual && lista.indexOf(fmtCompetenciaFront(atual))!==-1)?fmtCompetenciaFront(atual):lista[0];
+    corrigirAlinhamentoCabecalhos(); carregarDashboard(); carregarApuracao();
+  }).listarCompetencias(empSel);
+}
 function toggleMenuAcao(id,event){ event.stopPropagation(); document.querySelectorAll('.menu-acao-dropdown').forEach(function(m){ if(m.id!=='menu-'+id) m.classList.add('hidden'); }); var menu=getEl('menu-'+id); if(menu) menu.classList.toggle('hidden'); }
 function fecharMenusAcao(){ document.querySelectorAll('.menu-acao-dropdown').forEach(function(m){ m.classList.add('hidden'); }); }
 function itemMenu(fn,id,label){ return '<button style="display:block;width:100%;padding:9px 12px;border:0;background:none;cursor:pointer;text-align:left;font-size:14px" onclick="'+fn+'(\''+id+'\')">'+label+'</button>'; }
@@ -126,6 +142,20 @@ if(typeof google === 'undefined'){
   });
   window.google.script.run.withSuccessHandler = function(cb){ window.google.script.run._ok = cb; return window.google.script.run; };
   window.google.script.run.withFailureHandler = function(cb){ window.google.script.run._fail = cb; return window.google.script.run; };
+}
+function sair(){
+  USUARIO_LOGADO = null;
+  USUARIO_LOGADO_EMAIL = '';
+  try{ localStorage.removeItem('ges_token'); sessionStorage.clear(); }catch(e){}
+  var dd = getEl('user-dropdown');
+  if(dd) dd.classList.add('hidden');
+  var app = getEl('app-conteudo');
+  if(app) app.classList.add('hidden');
+  var tl = getEl('tela-login');
+  if(tl) tl.classList.remove('hidden');
+  setVal('login-senha','');
+  var em = getEl('login-email');
+  if(em) em.focus();
 }
 function abrirMeuPerfil(){ var dd=getEl('user-dropdown'); if(dd) dd.classList.add('hidden'); mostrarTela('usuarios'); }
 function toggleGrupoMenu(grupo,btn){ var el=getEl('submenu-'+grupo); if(el) el.classList.toggle('aberto'); if(btn) btn.classList.toggle('aberto'); }
