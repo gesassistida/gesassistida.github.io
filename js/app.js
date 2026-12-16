@@ -20,8 +20,16 @@ function fmtNum(v){ return Number(v||0).toLocaleString('pt-BR',{minimumFractionD
 function fmtCnpj(v){ v=String(v||'').replace(/\D/g,''); if(v.length===14) return v.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/,'$1.$2.$3/$4-$5'); return v; }
 function el(id){ return document.getElementById(id); }
 function getAppsScriptUrl(){ return (window.GES_PWS && window.GES_PWS.APPS_SCRIPT_URL) || window.APPS_SCRIPT_URL || ''; }
+function estaNoAppsScript(){
+  try{
+    var h = window.location.hostname || '';
+    if(h.indexOf('script.google')!==-1) return true;
+    if(h.indexOf('googleusercontent')!==-1) return true;
+  }catch(e){}
+  return false;
+}
 
-// ===== BACKEND UNIVERSAL - GitHub + Apps Script - PADRÃO ORIGINAL =====
+// ===== BACKEND UNIVERSAL - CORRIGIDO: só usa google.script.run dentro do Apps Script =====
 function chamarBackend(funcao, params){
   params = params || {};
   if(usuarioLogado && usuarioLogado.email) params.usuarioLogado = usuarioLogado.email;
@@ -29,19 +37,15 @@ function chamarBackend(funcao, params){
     if(!params.empresaId) params.empresaId = empSel || 'TODAS';
     if((funcao==='getApuracao'||funcao==='getDashboard') && !params.competencia) params.competencia = compSel;
   }
-  // Dentro do Apps Script
-  if(window.google && google.script && google.script.run){
+  // Dentro do Apps Script: usa google.script.run
+  if(estaNoAppsScript() && window.google && google.script && google.script.run){
     return new Promise(function(resolve, reject){
-      var run = google.script.run.withSuccessHandler(function(r){ resolve(r); }).withFailureHandler(function(e){ reject(e); });
-      // Apps Script espera 1 parametro
-      if(funcao === 'buscarCNPJReceita' || funcao === 'buscarCEP'){
-        run[funcao](params);
-      } else {
-        run[funcao](params);
-      }
+      try{
+        google.script.run.withSuccessHandler(function(r){ resolve(r); }).withFailureHandler(function(e){ reject(e); })[funcao](params);
+      }catch(e){ reject(e); }
     });
   }
-  // No GitHub - via fetch
+  // No GitHub: sempre via fetch na URL do pws.js / GES_PWS
   var url = getAppsScriptUrl();
   var payload = Object.assign({}, params, {acao: funcao});
   return fetch(url, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(payload) })
