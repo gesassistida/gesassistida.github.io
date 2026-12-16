@@ -19,15 +19,27 @@ function sair(){
   document.getElementById('telaApp').style.display='none';
 }
 async function fazerLogin(){
-  const email = document.getElementById('loginEmail').value;
-  const senha = document.getElementById('loginSenha').value;
-  const res = await api('validarLogin', {email: email, senha: senha});
-  if(!res.ok && !res.usuario){ alert(res.msg||'Login falhou'); return; }
-  salvarLogin(res.usuario||{email:email});
-  document.getElementById('telaLogin').style.display='none';
-  document.getElementById('telaApp').style.display='block';
-  await carregarEmpresas();
-  await carregarApuracao();
+  // Acha os campos do jeito que já estão no seu Index.html
+  var emailEl = document.querySelector('input[type="email"]') || document.querySelector('input[placeholder*="mail" i]') || document.getElementById('loginEmail') || document.getElementById('email');
+  var senhaEl = document.querySelector('input[type="password"]') || document.getElementById('loginSenha') || document.getElementById('senha');
+  var email = emailEl ? emailEl.value.trim() : '';
+  var senha = senhaEl ? senhaEl.value : '';
+  if(!email || !senha){ alert('Preencha e-mail e senha'); return; }
+  var URL = window.API_URL || window.APP_API_URL || window.URL_API;
+  if(!URL){ alert('API_URL não encontrada no pws.js'); return; }
+  try{
+    var r = await fetch(URL, {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({acao:'validarLogin', email: email, senha: senha})});
+    var res = await r.json();
+    if(!res.ok && !res.usuario){ alert(res.msg||'Login falhou'); return; }
+    localStorage.setItem('token','logado');
+    localStorage.setItem('usuario', JSON.stringify(res.usuario||{email:email}));
+    var tLogin = document.getElementById('telaLogin') || document.querySelector('.tela-login');
+    var tApp = document.getElementById('telaApp') || document.querySelector('.tela-app');
+    if(tLogin) tLogin.style.display='none';
+    if(tApp) tApp.style.display='block';
+    if(typeof carregarEmpresas==='function') await carregarEmpresas();
+    if(typeof carregarApuracao==='function') await carregarApuracao();
+  }catch(e){ alert('Erro ao conectar: '+e.message); }
 }
 async function carregarEmpresas(){
   const empresas = await api('listarEmpresas', {});
