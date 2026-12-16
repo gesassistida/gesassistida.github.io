@@ -1,12 +1,7 @@
 // js/app.js - GESASSISTIDA - COMPLETO
-// Roda no GitHub (fetch) e no Apps Script (google.script.run)
-// Fase 2: CBS REAL - se não achar <vCBS>, valorCbs=0, aliquota=0, flag SEM_CBS. NUNCA chuta 1%.
-
-// ===== CONFIG =====
 window.GES_PWS = window.GES_PWS || {};
 window.GES_PWS.APPS_SCRIPT_URL = window.GES_PWS.APPS_SCRIPT_URL || window.APPS_SCRIPT_URL || 'https://script.google.com/macros/s/SEU_ID/exec';
 
-// ===== BACKEND UNIVERSAL - GitHub + Apps Script =====
 function chamarBackend(funcao, params){
   if(window.google && google.script && google.script.run){
     return new Promise(function(resolve, reject){
@@ -38,8 +33,7 @@ function getVal(id){ var el = document.getElementById(id); return el ? el.value 
 function setVal(id, v){ var el = document.getElementById(id); if(el) el.value = v || ''; }
 function num(v){ var n = Number(String(v || '').replace(',', '.')); return isNaN(n) ? 0 : n; }
 function buscarCNPJ(){
-  var cnpj = getVal('f-cnpj');
-  if(!cnpj){ alert('Informe o CNPJ'); return; }
+  var cnpj = getVal('f-cnpj'); if(!cnpj){ alert('Informe o CNPJ'); return; }
   chamarBackend('buscarCNPJReceita', cnpj).then(function(res){
     if(!res || !res.ok){ alert(res && res.msg ? res.msg : 'CNPJ não encontrado'); return; }
     setVal('f-razao', res.razao); setVal('f-fantasia', res.fantasia); setVal('f-cep', res.cep);
@@ -54,14 +48,8 @@ function buscarCEP(){
     setVal('f-endereco', res.endereco); setVal('f-municipio', res.municipio); setVal('f-uf', res.uf);
   });
 }
-function getTexto(parent, tag){
-  if(!parent) return ''; var els = parent.getElementsByTagName(tag);
-  if(!els || els.length === 0) return ''; return (els[0].textContent || '').trim();
-}
-function getTextoEmBloco(bloco, tag){
-  if(!bloco) return ''; var els = bloco.getElementsByTagName(tag);
-  if(!els || els.length === 0) return ''; return (els[0].textContent || '').trim();
-}
+function getTexto(parent, tag){ if(!parent) return ''; var els = parent.getElementsByTagName(tag); if(!els || els.length === 0) return ''; return (els[0].textContent || '').trim(); }
+function getTextoEmBloco(bloco, tag){ if(!bloco) return ''; var els = bloco.getElementsByTagName(tag); if(!els || els.length === 0) return ''; return (els[0].textContent || '').trim(); }
 function extrairCBS(detNode){
   var imposto = detNode.getElementsByTagName('imposto')[0] || detNode;
   var cbsNode = null; var list = imposto.getElementsByTagName('CBS');
@@ -151,11 +139,48 @@ function carregarApuracao(){
   var comp = getVal('f-competencia') || '12/2026'; var emp = window.empresaSelecionada || 'TODAS';
   return chamarBackend('getApuracao', { competencia: comp, empresaId: emp });
 }
-function fazerLogin(){
-  var email = getVal('login-email') || getVal('f-email'); var senha = getVal('login-senha') || getVal('f-senha');
-  return chamarBackend('fazerLogin', { email: email, senha: senha });
+async function fazerLogin(){
+  var email = getVal('login-email') || getVal('f-email');
+  var senha = getVal('login-senha') || getVal('f-senha');
+  var msgEl = document.getElementById('login-msg');
+  if(msgEl) msgEl.textContent = 'Entrando...';
+  if(!email || !senha){ if(msgEl) msgEl.textContent = 'Informe e-mail e senha.'; return {ok:false,msg:'Informe e-mail e senha.'}; }
+  try{
+    var res = await chamarBackend('fazerLogin', { email: email, senha: senha });
+    if(res && res.ok){
+      window.usuarioLogado = res.usuario;
+      try{ localStorage.setItem('ges_usuario', JSON.stringify(res.usuario)); }catch(e){}
+      var telaLogin = document.getElementById('tela-login');
+      var app = document.getElementById('app-conteudo');
+      if(telaLogin) telaLogin.classList.add('hidden');
+      if(app) app.classList.remove('hidden');
+      if(msgEl) msgEl.textContent = '';
+      var nomeTop = document.getElementById('nome-top'); if(nomeTop) nomeTop.textContent = res.usuario.nome || res.usuario.email;
+      var perfilTop = document.getElementById('perfil-top'); if(perfilTop) perfilTop.textContent = res.usuario.perfil || '';
+      if(window.carregarDashboard) window.carregarDashboard();
+      return res;
+    } else {
+      if(msgEl) msgEl.textContent = (res && res.msg) ? res.msg : 'Login falhou.';
+      return res;
+    }
+  }catch(e){
+    if(msgEl) msgEl.textContent = 'Falha na conexão: ' + e.message;
+    return {ok:false,msg:'Falha na conexão: '+e.message};
+  }
 }
+function sair(){
+  window.usuarioLogado = null;
+  try{ localStorage.removeItem('ges_usuario'); }catch(e){}
+  var telaLogin = document.getElementById('tela-login');
+  var app = document.getElementById('app-conteudo');
+  if(telaLogin) telaLogin.classList.remove('hidden');
+  if(app) app.classList.add('hidden');
+}
+function toggleGrupoMenu(){}
+function onTrocarEmpresaGlobal(){ if(window.carregarDashboard) window.carregarDashboard(); }
+function abrirMeuPerfil(){ alert('Perfil em breve'); }
 window.buscarCNPJ = buscarCNPJ; window.buscarCEP = buscarCEP; window.parseNFeXML = parseNFeXML;
 window.importarXMLs = importarXMLs; window.salvarEmpresa = salvarEmpresa; window.salvarFornecedor = salvarFornecedor;
 window.carregarDashboard = carregarDashboard; window.carregarApuracao = carregarApuracao;
 window.fazerLogin = fazerLogin; window.chamarBackend = chamarBackend;
+window.sair = sair; window.toggleGrupoMenu = toggleGrupoMenu; window.onTrocarEmpresaGlobal = onTrocarEmpresaGlobal; window.abrirMeuPerfil = abrirMeuPerfil;
