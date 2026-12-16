@@ -66,8 +66,18 @@ function excluirEmpresaFront(id){ fecharMenusAcao(); if(!confirm('Excluir esta e
 function excluirNotaEntradaFront(id){ fecharMenusAcao(); if(!confirm('Excluir esta nota de entrada?')) return; google.script.run.withSuccessHandler(function(){ listarNotasEntrada(); carregarCompetencias(); }).excluirNotaEntrada(id); }
 function chamarBackend(funcao, params){
   var url = (window.GES_PWS && window.GES_PWS.APPS_SCRIPT_URL) || window.APPS_SCRIPT_URL;
-  return fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({funcao: funcao, params: params || {}})})
-  .then(function(r){ return r.json(); });
+  var acao = funcao;
+  if(funcao === 'fazerLogin') acao = 'validarLogin';
+  if(funcao === 'carregarDashboard') acao = 'getDashboard';
+  if(funcao === 'carregarApuracao') acao = 'getApuracao';
+  if(funcao === 'listarCompetencias') acao = 'listarApuracoes';
+  var body = Object.assign({}, params || {}, {acao: acao, dados: params || {}});
+  if(acao === 'validarLogin'){
+    body.email = params.email;
+    body.senha = params.senha;
+    body.senhaHash = params.senhaHash || params.senha;
+  }
+  return fetch(url, {method:'POST', body: JSON.stringify(body)}).then(function(r){ return r.json(); });
 }
 
 async function fazerLogin(){
