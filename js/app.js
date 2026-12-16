@@ -1,7 +1,6 @@
-// js/app.js - GESASSISTIDA - COMPLETO
+// js/app.js - GESASSISTIDA - COMPLETO - COM MENU + RENDER
 window.GES_PWS = window.GES_PWS || {};
 window.GES_PWS.APPS_SCRIPT_URL = window.GES_PWS.APPS_SCRIPT_URL || window.APPS_SCRIPT_URL || 'https://script.google.com/macros/s/SEU_ID/exec';
-
 function chamarBackend(funcao, params){
   if(window.google && google.script && google.script.run){
     return new Promise(function(resolve, reject){
@@ -9,8 +8,7 @@ function chamarBackend(funcao, params){
       run[funcao](params);
     });
   }
-  var url = window.GES_PWS.APPS_SCRIPT_URL;
-  var acao = funcao;
+  var url = window.GES_PWS.APPS_SCRIPT_URL; var acao = funcao;
   if(funcao === 'fazerLogin') acao = 'validarLogin';
   if(funcao === 'carregarDashboard') acao = 'getDashboard';
   if(funcao === 'carregarApuracao') acao = 'getApuracao';
@@ -31,7 +29,65 @@ function chamarBackend(funcao, params){
 }
 function getVal(id){ var el = document.getElementById(id); return el ? el.value : ''; }
 function setVal(id, v){ var el = document.getElementById(id); if(el) el.value = v || ''; }
+function setText(id, v){ var el = document.getElementById(id); if(el) el.textContent = v; }
 function num(v){ var n = Number(String(v || '').replace(',', '.')); return isNaN(n) ? 0 : n; }
+function fmtBRL(v){ return 'R$ ' + Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2, maximumFractionDigits:2}); }
+// ===== MENU - CORRIGIDO =====
+function mostrarTela(nome){
+  var telas = document.querySelectorAll('.tela');
+  for(var i=0;i<telas.length;i++){ telas[i].classList.add('hidden'); }
+  var alvo = document.getElementById('tela-' + nome);
+  if(alvo) alvo.classList.remove('hidden');
+  var btns = document.querySelectorAll('.menu-btn');
+  for(var j=0;j<btns.length;j++){
+    if(btns[j].getAttribute('data-tela') === nome) btns[j].classList.add('active');
+    else btns[j].classList.remove('active');
+  }
+  if(nome === 'dashboard' && window.carregarDashboard) window.carregarDashboard();
+  if(nome === 'apuracao' && window.carregarApuracao) window.carregarApuracao();
+  if(nome === 'notas-entrada' && window.listarNotasEntrada) window.listarNotasEntrada();
+  if(nome === 'notas-saida' && window.listarNotasSaida) window.listarNotasSaida();
+  if(nome === 'empresa' && window.listarEmpresas) window.listarEmpresas();
+  if(nome === 'usuarios' && window.listarUsuarios) window.listarUsuarios();
+  if(nome === 'fornecedores' && window.listarFornecedoresGrid) window.listarFornecedoresGrid();
+  if(nome === 'saude' && window.verificarSaude) window.verificarSaude();
+}
+function toggleGrupoMenu(grupo, btn){
+  var el = document.getElementById('submenu-' + grupo);
+  if(!el) return;
+  var estavaAberto = el.classList.contains('aberto');
+  var todos = document.querySelectorAll('.submenu-novo');
+  for(var i=0;i<todos.length;i++){ todos[i].classList.remove('aberto'); }
+  var setas = document.querySelectorAll('.grupo-seta');
+  for(var j=0;j<setas.length;j++){ setas[j].textContent = '▸'; }
+  if(!estavaAberto){
+    el.classList.add('aberto');
+    if(btn){ var seta = btn.querySelector('.grupo-seta'); if(seta) seta.textContent = '▾'; }
+  }
+}
+function initMenu(){
+  var btns = document.querySelectorAll('.menu-btn');
+  for(var i=0;i<btns.length;i++){
+    (function(b){
+      b.addEventListener('click', function(){
+        var tela = b.getAttribute('data-tela');
+        if(tela) mostrarTela(tela);
+      });
+    })(btns[i]);
+  }
+  var userBtn = document.getElementById('user-top-btn');
+  var drop = document.getElementById('user-dropdown');
+  if(userBtn && drop){
+    userBtn.addEventListener('click', function(){ drop.classList.toggle('hidden'); });
+  }
+  document.addEventListener('click', function(e){
+    if(drop && !drop.classList.contains('hidden')){
+      var wrap = document.querySelector('.user-menu-wrap');
+      if(wrap && !wrap.contains(e.target)) drop.classList.add('hidden');
+    }
+  });
+}
+document.addEventListener('DOMContentLoaded', initMenu);
 function buscarCNPJ(){
   var cnpj = getVal('f-cnpj'); if(!cnpj){ alert('Informe o CNPJ'); return; }
   chamarBackend('buscarCNPJReceita', cnpj).then(function(res){
@@ -131,20 +187,86 @@ function salvarFornecedor(){
   var dados = { id: getVal('f-id'), cnpj: getVal('f-cnpj'), razao: getVal('f-razao'), fantasia: getVal('f-fantasia'), cep: getVal('f-cep'), endereco: getVal('f-endereco'), numero: getVal('f-numero'), municipio: getVal('f-municipio'), uf: getVal('f-uf'), score: getVal('f-score'), travado: getVal('f-travado'), status: getVal('f-status') };
   return chamarBackend('salvarFornecedor', dados).then(function(r){ alert(r.msg || 'Salvo'); return r; });
 }
-function carregarDashboard(){
-  var comp = getVal('f-competencia') || getVal('competencia') || '12/2026'; var emp = window.empresaSelecionada || 'TODAS';
-  return chamarBackend('getDashboard', { competencia: comp, empresaId: emp }).then(function(res){ window.dashboardCache = res; return res; });
+async function carregarDashboard(){
+  var comp = getVal('competencia') || getVal('f-competencia') || '12/2026';
+  var emp = window.empresaSelecionada || getVal('filtro-empresa') || 'TODAS';
+  try{
+    var res = await chamarBackend('getDashboard', { competencia: comp, empresaId: emp });
+    window.dashboardCache = res;
+    setText('c-debitos', fmtBRL(res.debitos)); setText('c-creditos', fmtBRL(res.creditos));
+    setText('c-travado', fmtBRL(res.travado)); setText('c-saldo', fmtBRL(res.saldo));
+    setText('resumo-comp', comp); setText('resumo-empresa', emp === 'TODAS' ? 'Todas as Empresas' : emp);
+    setText('resumo', 'Débitos ' + fmtBRL(res.debitos) + ' | Créditos ' + fmtBRL(res.creditos) + ' | Saldo ' + fmtBRL(res.saldo));
+    if(res.fornecedores){
+      window.fornecedoresCache = res.fornecedores;
+      setText('total-dashboard-fornecedores', res.fornecedores.length + ' de ' + res.fornecedores.length + ' registro(s)');
+      var el = document.getElementById('lista-fornecedores');
+      if(el) el.innerHTML = res.fornecedores.map(function(f){ return '<div>' + (f.razao||f.nome||f.cnpj) + ' - ' + (f.score||'') + '</div>'; }).join('');
+    }
+    return res;
+  }catch(e){ setText('resumo', 'Erro ao carregar: ' + e.message); return {ok:false}; }
 }
-function carregarApuracao(){
-  var comp = getVal('f-competencia') || '12/2026'; var emp = window.empresaSelecionada || 'TODAS';
-  return chamarBackend('getApuracao', { competencia: comp, empresaId: emp });
+async function carregarApuracao(){
+  var comp = getVal('competencia') || getVal('f-competencia') || '12/2026';
+  var emp = window.empresaSelecionada || getVal('filtro-empresa') || 'TODAS';
+  var res = await chamarBackend('getApuracao', { competencia: comp, empresaId: emp });
+  setText('apuracao-comp', comp); setText('apuracao-empresa', emp);
+  setText('ap-debitos', fmtBRL(res.debitos)); setText('ap-creditos', fmtBRL(res.creditos));
+  setText('ap-travado', fmtBRL(res.travado)); setText('ap-saldo', fmtBRL(res.saldo));
+  setText('ap-vencimento', res.vencimento || '-'); setText('ap-qtd-e', res.qtdEntradas || res.qtdE || 0); setText('ap-qtd-s', res.qtdSaidas || res.qtdS || 0);
+  return res;
+}
+async function listarEmpresas(){
+  var res = await chamarBackend('listarEmpresas', {});
+  var lista = Array.isArray(res) ? res : (res.empresas || []);
+  window.empresasCache = lista;
+  var sel = document.getElementById('filtro-empresa');
+  if(sel){ var atual = sel.value || 'TODAS'; sel.innerHTML = '<option value="TODAS">Todas as Empresas</option>' + lista.map(function(e){ return '<option value="'+e.id+'">'+(e.nome||e.razao||e.cnpj)+'</option>'; }).join(''); sel.value = atual; }
+  var grid = document.getElementById('grid-empresas');
+  if(grid) grid.innerHTML = lista.length ? lista.map(function(e){ return '<tr><td>'+e.cnpj+'</td><td>'+(e.nome||'')+'</td><td>'+(e.tipo||'')+'</td><td>'+(e.responsavel||'')+'</td><td>'+(e.status||'')+'</td><td>-</td></tr>'; }).join('') : '<tr><td colspan="6">Nenhuma empresa</td></tr>';
+  setText('total-empresas', lista.length + ' de ' + lista.length + ' registro(s)');
+  return lista;
+}
+async function listarNotasEntrada(){
+  var emp = window.empresaSelecionada || getVal('filtro-empresa') || 'TODAS';
+  var res = await chamarBackend('listarNotasEntrada', { empresaId: emp });
+  var lista = Array.isArray(res) ? res : [];
+  var grid = document.getElementById('grid-notas-entrada');
+  if(grid) grid.innerHTML = lista.length ? lista.map(function(n){ return '<tr><td>'+(n.data||'')+'</td><td>'+(n.competencia||'')+'</td><td>'+(n.fornecedorNome||'')+'</td><td>'+(n.numeroNf||'')+'</td><td>'+fmtBRL(n.valorTotal)+'</td><td>'+fmtBRL(n.valorCbs)+'</td><td>-</td></tr>'; }).join('') : '<tr><td colspan="8">Nenhuma nota</td></tr>';
+  setText('total-notas-entrada', lista.length + ' de ' + lista.length + ' registro(s)');
+  return lista;
+}
+async function listarNotasSaida(){
+  var emp = window.empresaSelecionada || getVal('filtro-empresa') || 'TODAS';
+  var res = await chamarBackend('listarNotasSaida', { empresaId: emp });
+  var lista = Array.isArray(res) ? res : [];
+  var grid = document.getElementById('grid-notas-saida');
+  if(grid) grid.innerHTML = lista.length ? lista.map(function(n){ return '<tr><td>'+(n.data||'')+'</td><td>'+(n.competencia||'')+'</td><td>'+(n.cliente||'')+'</td><td>'+(n.numeroNf||'')+'</td><td>'+fmtBRL(n.valorTotal)+'</td><td>'+fmtBRL(n.valorCbs)+'</td><td>-</td></tr>'; }).join('') : '<tr><td colspan="8">Nenhuma nota</td></tr>';
+  setText('total-notas-saida', lista.length + ' de ' + lista.length + ' registro(s)');
+  return lista;
+}
+async function listarUsuarios(){
+  var res = await chamarBackend('listarUsuarios', {});
+  var lista = Array.isArray(res) ? res : [];
+  var grid = document.getElementById('grid-usuarios');
+  if(grid) grid.innerHTML = lista.length ? lista.map(function(u){ return '<tr><td>-</td><td>'+(u.nome||'')+'</td><td>'+(u.email||'')+'</td><td>'+(u.perfil||'')+'</td><td>'+(u.ativo||'')+'</td><td>-</td></tr>'; }).join('') : '<tr><td colspan="6">Nenhum usuário</td></tr>';
+  setText('total-usuarios', lista.length + ' de ' + lista.length + ' registro(s)');
+  return lista;
+}
+async function listarFornecedoresGrid(){
+  var res = await chamarBackend('listarFornecedores', {});
+  var lista = Array.isArray(res) ? res : [];
+  var grid = document.getElementById('grid-fornecedores');
+  if(grid) grid.innerHTML = lista.length ? lista.map(function(f){ return '<tr><td>'+(f.cnpj||'')+'</td><td>'+(f.razao||'')+'</td><td>'+(f.score||'')+'</td><td>'+fmtBRL(f.travado)+'</td><td>'+(f.status||'')+'</td><td>-</td></tr>'; }).join('') : '<tr><td colspan="6">Nenhum fornecedor</td></tr>';
+  setText('total-fornecedores', lista.length + ' de ' + lista.length + ' registro(s)');
+  return lista;
 }
 async function fazerLogin(){
   var email = getVal('login-email') || getVal('f-email');
   var senha = getVal('login-senha') || getVal('f-senha');
   var msgEl = document.getElementById('login-msg');
   if(msgEl) msgEl.textContent = 'Entrando...';
-  if(!email || !senha){ if(msgEl) msgEl.textContent = 'Informe e-mail e senha.'; return {ok:false,msg:'Informe e-mail e senha.'}; }
+  if(!email || !senha){ if(msgEl) msgEl.textContent = 'Informe e-mail e senha.'; return {ok:false}; }
   try{
     var res = await chamarBackend('fazerLogin', { email: email, senha: senha });
     if(res && res.ok){
@@ -157,30 +279,42 @@ async function fazerLogin(){
       if(msgEl) msgEl.textContent = '';
       var nomeTop = document.getElementById('nome-top'); if(nomeTop) nomeTop.textContent = res.usuario.nome || res.usuario.email;
       var perfilTop = document.getElementById('perfil-top'); if(perfilTop) perfilTop.textContent = res.usuario.perfil || '';
-      if(window.carregarDashboard) window.carregarDashboard();
+      mostrarTela('dashboard');
+      await carregarDashboard(); await carregarApuracao(); await listarEmpresas(); await listarNotasEntrada(); await listarNotasSaida(); await listarUsuarios(); await listarFornecedoresGrid();
       return res;
-    } else {
-      if(msgEl) msgEl.textContent = (res && res.msg) ? res.msg : 'Login falhou.';
-      return res;
-    }
-  }catch(e){
-    if(msgEl) msgEl.textContent = 'Falha na conexão: ' + e.message;
-    return {ok:false,msg:'Falha na conexão: '+e.message};
-  }
+    } else { if(msgEl) msgEl.textContent = (res && res.msg) ? res.msg : 'Login falhou.'; return res; }
+  }catch(e){ if(msgEl) msgEl.textContent = 'Falha na conexão: ' + e.message; return {ok:false}; }
 }
 function sair(){
   window.usuarioLogado = null;
   try{ localStorage.removeItem('ges_usuario'); }catch(e){}
-  var telaLogin = document.getElementById('tela-login');
-  var app = document.getElementById('app-conteudo');
-  if(telaLogin) telaLogin.classList.remove('hidden');
-  if(app) app.classList.add('hidden');
+  var telaLogin = document.getElementById('tela-login'); var app = document.getElementById('app-conteudo');
+  if(telaLogin) telaLogin.classList.remove('hidden'); if(app) app.classList.add('hidden');
 }
-function toggleGrupoMenu(){}
-function onTrocarEmpresaGlobal(){ if(window.carregarDashboard) window.carregarDashboard(); }
+function onTrocarEmpresaGlobal(){ window.empresaSelecionada = getVal('filtro-empresa') || 'TODAS'; carregarDashboard(); carregarApuracao(); listarNotasEntrada(); listarNotasSaida(); }
 function abrirMeuPerfil(){ alert('Perfil em breve'); }
+function verificarSaude(){ return chamarBackend('verificarSaude', {}).then(function(r){ var el=document.getElementById('saude-result'); if(el) el.innerHTML='<pre>'+JSON.stringify(r,null,2)+'</pre>'; return r; }); }
+function onBusca(){} function limparBusca(){} function ordenarPor(){}
+function novoNotaEntrada(){ alert('Em breve'); } function novoNotaSaida(){ alert('Em breve'); }
+function novoEmpresaFilial(){ alert('Em breve'); } function novoUsuario(){ alert('Em breve'); } function novoFornecedor(){ alert('Em breve'); }
+function imprimirTela(){ window.print(); } function exportarCsv(){ alert('Em breve'); } function imprimirApuracao(){ window.print(); }
+function importarXmls(){ alert('Em breve'); } function importarFornecedoresXml(){ alert('Em breve'); }
+function fecharModalImportacao(){ var el=document.getElementById('modal-importacao'); if(el) el.classList.add('hidden'); }
+function fecharNotaEntrada(){ var el=document.getElementById('modal-nota-entrada'); if(el) el.classList.add('hidden'); }
+function fecharNotaSaida(){ var el=document.getElementById('modal-nota-saida'); if(el) el.classList.add('hidden'); }
+function fecharFormEmpresa(){ var el=document.getElementById('modal-empresa'); if(el) el.classList.add('hidden'); }
+function fecharFormUsuario(){ var el=document.getElementById('modal-usuario'); if(el) el.classList.add('hidden'); }
+function fecharFormFornecedor(){ var el=document.getElementById('modal-fornecedor'); if(el) el.classList.add('hidden'); }
+function salvarEmpresaFront(){ return salvarEmpresa(); } function salvarFornecedorFront(){ return salvarFornecedor(); }
+function salvarUsuario(){ alert('Em breve'); } function salvarNotaEntradaFront(){ alert('Em breve'); } function salvarNotaSaidaFront(){ alert('Em breve'); }
+function buscarCEPEmpesa(){ buscarCEP(); } function buscarCEPUsuario(){ buscarCEP(); } function buscarCEPFornecedor(){ buscarCEP(); }
+function buscarCNPJFornecedor(){ buscarCNPJ(); }
+function aoEscolherLogoEmpresa(){ } function removerLogoEmpresa(){ } function aoEscolherFoto(){ } function removerFoto(){ }
+function toggleResponsavel(){ } function calcularCbsEntrada(){ } function calcularCbsSaida(){ }
 window.buscarCNPJ = buscarCNPJ; window.buscarCEP = buscarCEP; window.parseNFeXML = parseNFeXML;
 window.importarXMLs = importarXMLs; window.salvarEmpresa = salvarEmpresa; window.salvarFornecedor = salvarFornecedor;
 window.carregarDashboard = carregarDashboard; window.carregarApuracao = carregarApuracao;
 window.fazerLogin = fazerLogin; window.chamarBackend = chamarBackend;
-window.sair = sair; window.toggleGrupoMenu = toggleGrupoMenu; window.onTrocarEmpresaGlobal = onTrocarEmpresaGlobal; window.abrirMeuPerfil = abrirMeuPerfil;
+window.sair = sair; window.toggleGrupoMenu = toggleGrupoMenu; window.mostrarTela = mostrarTela; window.onTrocarEmpresaGlobal = onTrocarEmpresaGlobal; window.abrirMeuPerfil = abrirMeuPerfil;
+window.listarEmpresas = listarEmpresas; window.listarNotasEntrada = listarNotasEntrada; window.listarNotasSaida = listarNotasSaida;
+window.listarUsuarios = listarUsuarios; window.listarFornecedoresGrid = listarFornecedoresGrid; window.verificarSaude = verificarSaude;
