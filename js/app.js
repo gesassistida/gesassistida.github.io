@@ -6,18 +6,25 @@ function chamarBackend(funcao, params){
   if(funcao === 'carregarDashboard') acao = 'getDashboard';
   if(funcao === 'carregarApuracao') acao = 'getApuracao';
   if(funcao === 'listarCompetencias') acao = 'listarApuracoes';
-  var body = Object.assign({}, params || {}, {acao: acao, dados: params || {}});
-  // o validarLogin do seu Code.gs espera email/senha no topo
-  if(acao === 'validarLogin'){
-    body.email = params.email;
-    body.senha = params.senha;
-    body.senhaHash = params.senhaHash || params.senha;
+  var p = params;
+  if(typeof params === 'string'){
+    if(funcao === 'buscarCNPJReceita' || funcao === 'buscarCNPJ') p = {cnpj: params};
+    else if(funcao === 'buscarCEP') p = {cep: params};
+    else p = {valor: params};
   }
-  return fetch(url, {
-    method: 'POST',
-    headers: {'Content-Type': 'text/plain;charset=utf-8'},
-    body: JSON.stringify(body)
-  }).then(function(r){ return r.json(); });
+  var body = Object.assign({}, p || {}, {acao: acao, dados: p || {}});
+  if(acao === 'validarLogin'){
+    body.email = p.email;
+    body.senha = p.senha;
+    body.senhaHash = p.senhaHash || p.senha;
+  }
+  if(acao === 'buscarCNPJReceita'){
+    body.cnpj = p.cnpj;
+  }
+  if(acao === 'buscarCEP'){
+    body.cep = p.cep;
+  }
+  return fetch(url, {method:'POST', body: JSON.stringify(body)}).then(function(r){ return r.json(); });
 }
 
 // Compatibilidade: cria um google.script.run falso que usa o fetch acima
