@@ -12,4 +12,3 @@ async function hashSenhaCliente(senha){
   return Array.from(new Uint8Array(buf)).map(function(b){ return b.toString(16).padStart(2,'0'); }).join('');
 }
 window.hashSenhaCliente = hashSenhaCliente;
-
