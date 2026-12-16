@@ -1,8 +1,7 @@
 // js/app.js - GESASSISTIDA - COMPLETO
-// Roda no GitHub (fetch) e no Apps Script (google.script.run)
-// Fase 2: CBS REAL - se não achar <CBS>, valorCbs=0, aliquota=0, flag SEM_CBS. NUNCA chuta 1%.
+// Roda no GitHub (fetch + JSONP) e no Apps Script (google.script.run)
 
-// ===== CONFIG - PADRÃO ORIGINAL, NÃO MUDAR =====
+// ===== CONFIG - PADRÃO ORIGINAL =====
 window.GES_PWS = window.GES_PWS || {};
 window.GES_PWS.APPS_SCRIPT_URL = window.GES_PWS.APPS_SCRIPT_URL || window.APPS_SCRIPT_URL || 'https://script.google.com/macros/s/SEU_ID/exec';
 
@@ -29,7 +28,7 @@ function estaNoAppsScript(){
   return false;
 }
 
-// ===== BACKEND UNIVERSAL - CORRIGIDO: só usa google.script.run dentro do Apps Script =====
+// ===== BACKEND UNIVERSAL - CORRIGIDO: POST + FALLBACK JSONP =====
 function chamarBackend(funcao, params){
   params = params || {};
   if(usuarioLogado && usuarioLogado.email) params.usuarioLogado = usuarioLogado.email;
@@ -37,7 +36,6 @@ function chamarBackend(funcao, params){
     if(!params.empresaId) params.empresaId = empSel || 'TODAS';
     if((funcao==='getApuracao'||funcao==='getDashboard') && !params.competencia) params.competencia = compSel;
   }
-  // Dentro do Apps Script: usa google.script.run
   if(estaNoAppsScript() && window.google && google.script && google.script.run){
     return new Promise(function(resolve, reject){
       try{
@@ -45,13 +43,34 @@ function chamarBackend(funcao, params){
       }catch(e){ reject(e); }
     });
   }
-  // No GitHub: sempre via fetch na URL do pws.js / GES_PWS
   var url = getAppsScriptUrl();
   var payload = Object.assign({}, params, {acao: funcao});
+  // 1. Tenta POST
   return fetch(url, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(payload) })
     .then(function(resp){ return resp.text(); })
     .then(function(txt){
-      try{ return JSON.parse(txt); }catch(e){ return {ok:false, msg:'Resposta inválida do servidor'}; }
+      try{ return JSON.parse(txt); }catch(e){ throw new Error('POST retornou inválido'); }
+    })
+    .catch(function(){
+      // 2. Fallback JSONP via GET - usa o doGet do Code.gs que já existe
+      return new Promise(function(resolve, reject){
+        var cbName = 'cb_' + Date.now() + '_' + Math.floor(Math.random()*10000);
+        window[cbName] = function(data){ try{ delete window[cbName]; }catch(e){} var s=document.getElementById(cbName); if(s) s.remove(); resolve(data); };
+        var qs = new URLSearchParams();
+        qs.set('acao', funcao);
+        qs.set('callback', cbName);
+        Object.keys(params).forEach(function(k){
+          var v = params[k];
+          if(typeof v === 'object') qs.set(k, JSON.stringify(v));
+          else qs.set(k, String(v));
+        });
+        var script = document.createElement('script');
+        script.id = cbName;
+        script.src = url + (url.indexOf('?')===-1 ? '?' : '&') + qs.toString();
+        script.onerror = function(){ try{ delete window[cbName]; }catch(e){} script.remove(); reject(new Error('Falha JSONP')); };
+        document.head.appendChild(script);
+        setTimeout(function(){ if(window[cbName]){ try{ delete window[cbName]; }catch(e){} var s2=document.getElementById(cbName); if(s2) s2.remove(); reject(new Error('Timeout JSONP')); } }, 15000);
+      });
     });
 }
 
@@ -98,6 +117,10 @@ async function fazerLogin(){
     if(btn){ btn.disabled = false; btn.textContent = txtAntigo || 'Entrar'; }
   }
 }
+// Alias para o index.html que pode chamar login() em vez de fazerLogin()
+window.fazerLogin = fazerLogin;
+window.login = fazerLogin;
+window.chamarBackend = chamarBackend;
 
 function sair(){
   usuarioLogado = null;
@@ -106,6 +129,8 @@ function sair(){
   if(appScreen) appScreen.style.display='none';
   if(loginScreen) loginScreen.style.display='block';
 }
+window.sair = sair;
+window.logout = sair;
 
 async function carregarEmpresasSelect(){
   var r = await chamarBackend('listarEmpresas', {});
@@ -145,7 +170,7 @@ function empresaAtualNome(){
   return e ? ((e.nome||e.razao||'') + ' - ' + fmtCnpj(e.cnpj)) : '';
 }
 
-// ============ DASHBOARD - CORREÇÃO: FORNECEDORES FILTRADOS PELA EMPRESA ============
+// ============ DASHBOARD - FORNECEDORES FILTRADOS PELA EMPRESA ============
 async function carregarDashboard(){
   var r = await chamarBackend('getDashboard', {competencia:compSel, empresaId:empSel});
   if(!r || r.ok===false) return;
