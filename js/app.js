@@ -1,60 +1,54 @@
-// GESASSISTIDA - app.js completo
-// ============================================================
-// REFERENCIA AO ARQUIVO pws.js
-// A API_URL NÃO fica aqui. Ela fica no arquivo pws.js.
-// Este app.js só LÊ a URL de dentro do arquivo pws.js.
-// ============================================================
-const ARQUIVO_PWS = 'pws.js';
+// js/app.js - GESASSISTIDA - COMPLETO
+// Roda no GitHub (fetch) e no Apps Script (google.script.run)
+// Fase 2: CBS REAL - se não achar <CBS>, valorCbs=0, aliquota=0, flag SEM_CBS. NUNCA chuta 1%.
 
+// ===== CONFIG - PADRÃO ORIGINAL, NÃO MUDAR =====
+window.GES_PWS = window.GES_PWS || {};
+window.GES_PWS.APPS_SCRIPT_URL = window.GES_PWS.APPS_SCRIPT_URL || window.APPS_SCRIPT_URL || 'https://script.google.com/macros/s/SEU_ID/exec';
+
+// ===== ESTADO =====
 let usuarioLogado = null;
 let licInfo = null;
 let empSel = 'TODAS';
 let compSel = '12/2026';
 let dadosCache = { empresas: [], fornecedores: [], notasEntrada: [], notasSaida: [], apuracao: [], dashboard: null, usuarios: [] };
 let telaAtual = 'dashboard';
-let _apiUrlCache = '';
 
-// ============================================================
-// BUSCA A API_URL DENTRO DO ARQUIVO pws.js
-// 1. Tenta ler a variável global que o pws.js já carregou
-// 2. Se não achar, faz fetch('pws.js') e extrai a URL de dentro dele
-// ============================================================
-async function getApiUrl(){
-  if(_apiUrlCache) return _apiUrlCache;
-  try{
-    if(typeof API_URL !== 'undefined' && API_URL){ _apiUrlCache = API_URL; return _apiUrlCache; }
-  }catch(e){}
-  try{
-    if(typeof window !== 'undefined' && window.API_URL){ _apiUrlCache = window.API_URL; return _apiUrlCache; }
-    if(typeof window !== 'undefined' && window.APIURL){ _apiUrlCache = window.APIURL; return _apiUrlCache; }
-  }catch(e){}
-  // REFERENCIA EXPLICITA AO ARQUIVO pws.js
-  try{
-    var resp = await fetch(ARQUIVO_PWS, {cache:'no-cache'});
-    var txt = await resp.text();
-    var m = txt.match(/https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_\-\/]+\/exec/);
-    if(m && m[0]){ _apiUrlCache = m[0]; return _apiUrlCache; }
-  }catch(e){}
-  return '';
-}
+// ===== HELPERS =====
 function fmtMoeda(v){ return Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
 function fmtNum(v){ return Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
 function fmtCnpj(v){ v=String(v||'').replace(/\D/g,''); if(v.length===14) return v.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/,'$1.$2.$3/$4-$5'); return v; }
 function el(id){ return document.getElementById(id); }
+function getAppsScriptUrl(){ return (window.GES_PWS && window.GES_PWS.APPS_SCRIPT_URL) || window.APPS_SCRIPT_URL || ''; }
 
-async function chamarBackend(acao, dados){
-  dados = dados || {};
-  dados.acao = acao;
-  if(usuarioLogado && usuarioLogado.email) dados.usuarioLogado = usuarioLogado.email;
-  if(['listarEmpresas','listarFornecedores','listarNotasEntrada','listarNotasSaida','getApuracao','listarApuracoes','getDashboard'].indexOf(acao)!==-1){
-    if(!dados.empresaId) dados.empresaId = empSel || 'TODAS';
-    if((acao==='getApuracao'||acao==='getDashboard') && !dados.competencia) dados.competencia = compSel;
+// ===== BACKEND UNIVERSAL - GitHub + Apps Script - PADRÃO ORIGINAL =====
+function chamarBackend(funcao, params){
+  params = params || {};
+  if(usuarioLogado && usuarioLogado.email) params.usuarioLogado = usuarioLogado.email;
+  if(['listarEmpresas','listarFornecedores','listarNotasEntrada','listarNotasSaida','getApuracao','listarApuracoes','getDashboard'].indexOf(funcao)!==-1){
+    if(!params.empresaId) params.empresaId = empSel || 'TODAS';
+    if((funcao==='getApuracao'||funcao==='getDashboard') && !params.competencia) params.competencia = compSel;
   }
-  var url = await getApiUrl();
-  if(!url) throw new Error('API_URL não encontrada no pws.js');
-  var resp = await fetch(url, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(dados) });
-  var txt = await resp.text();
-  try{ return JSON.parse(txt); }catch(e){ return {ok:false, msg:'Resposta inválida do servidor'}; }
+  // Dentro do Apps Script
+  if(window.google && google.script && google.script.run){
+    return new Promise(function(resolve, reject){
+      var run = google.script.run.withSuccessHandler(function(r){ resolve(r); }).withFailureHandler(function(e){ reject(e); });
+      // Apps Script espera 1 parametro
+      if(funcao === 'buscarCNPJReceita' || funcao === 'buscarCEP'){
+        run[funcao](params);
+      } else {
+        run[funcao](params);
+      }
+    });
+  }
+  // No GitHub - via fetch
+  var url = getAppsScriptUrl();
+  var payload = Object.assign({}, params, {acao: funcao});
+  return fetch(url, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(payload) })
+    .then(function(resp){ return resp.text(); })
+    .then(function(txt){
+      try{ return JSON.parse(txt); }catch(e){ return {ok:false, msg:'Resposta inválida do servidor'}; }
+    });
 }
 
 function showScreen(nome){
@@ -95,7 +89,7 @@ async function fazerLogin(){
     await carregarEmpresasSelect();
     await carregarDashboard();
   }catch(e){
-    alert('Erro de conexão: '+e.message);
+    alert('Erro de conexão: '+(e && e.message ? e.message : e));
   }finally{
     if(btn){ btn.disabled = false; btn.textContent = txtAntigo || 'Entrar'; }
   }
@@ -147,7 +141,7 @@ function empresaAtualNome(){
   return e ? ((e.nome||e.razao||'') + ' - ' + fmtCnpj(e.cnpj)) : '';
 }
 
-// ============ DASHBOARD - FORNECEDORES FILTRADOS PELA EMPRESA ============
+// ============ DASHBOARD - CORREÇÃO: FORNECEDORES FILTRADOS PELA EMPRESA ============
 async function carregarDashboard(){
   var r = await chamarBackend('getDashboard', {competencia:compSel, empresaId:empSel});
   if(!r || r.ok===false) return;
@@ -304,7 +298,7 @@ async function salvarFornecedorForm(){
   if(r.ok) listarFornecedoresGrid();
 }
 
-// ============ XML ============
+// ============ XML - CBS REAL ============
 function parseXmlNota(xmlText){
   var parser = new DOMParser();
   var doc = parser.parseFromString(xmlText, 'text/xml');
