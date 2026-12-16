@@ -1,16 +1,40 @@
-// GESASSISTIDA - app.js completo - CORRIGIDO
-// NÃO define API_URL aqui. A API_URL fica no pws.js e é usada aqui como global.
+// GESASSISTIDA - app.js completo
+// ============================================================
+// REFERENCIA AO ARQUIVO pws.js
+// A API_URL NÃO fica aqui. Ela fica no arquivo pws.js.
+// Este app.js só LÊ a URL de dentro do arquivo pws.js.
+// ============================================================
+const ARQUIVO_PWS = 'pws.js';
+
 let usuarioLogado = null;
 let licInfo = null;
 let empSel = 'TODAS';
 let compSel = '12/2026';
 let dadosCache = { empresas: [], fornecedores: [], notasEntrada: [], notasSaida: [], apuracao: [], dashboard: null, usuarios: [] };
 let telaAtual = 'dashboard';
+let _apiUrlCache = '';
 
-function getApiUrl(){
-  if(typeof API_URL !== 'undefined' && API_URL) return API_URL;
-  if(typeof window !== 'undefined' && window.API_URL) return window.API_URL;
-  if(typeof window !== 'undefined' && window.APIURL) return window.APIURL;
+// ============================================================
+// BUSCA A API_URL DENTRO DO ARQUIVO pws.js
+// 1. Tenta ler a variável global que o pws.js já carregou
+// 2. Se não achar, faz fetch('pws.js') e extrai a URL de dentro dele
+// ============================================================
+async function getApiUrl(){
+  if(_apiUrlCache) return _apiUrlCache;
+  try{
+    if(typeof API_URL !== 'undefined' && API_URL){ _apiUrlCache = API_URL; return _apiUrlCache; }
+  }catch(e){}
+  try{
+    if(typeof window !== 'undefined' && window.API_URL){ _apiUrlCache = window.API_URL; return _apiUrlCache; }
+    if(typeof window !== 'undefined' && window.APIURL){ _apiUrlCache = window.APIURL; return _apiUrlCache; }
+  }catch(e){}
+  // REFERENCIA EXPLICITA AO ARQUIVO pws.js
+  try{
+    var resp = await fetch(ARQUIVO_PWS, {cache:'no-cache'});
+    var txt = await resp.text();
+    var m = txt.match(/https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_\-\/]+\/exec/);
+    if(m && m[0]){ _apiUrlCache = m[0]; return _apiUrlCache; }
+  }catch(e){}
   return '';
 }
 function fmtMoeda(v){ return Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
@@ -26,7 +50,7 @@ async function chamarBackend(acao, dados){
     if(!dados.empresaId) dados.empresaId = empSel || 'TODAS';
     if((acao==='getApuracao'||acao==='getDashboard') && !dados.competencia) dados.competencia = compSel;
   }
-  var url = getApiUrl();
+  var url = await getApiUrl();
   if(!url) throw new Error('API_URL não encontrada no pws.js');
   var resp = await fetch(url, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(dados) });
   var txt = await resp.text();
