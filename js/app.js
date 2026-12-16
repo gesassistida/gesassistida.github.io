@@ -1,5 +1,5 @@
-// GESASSISTIDA - app.js completo
-const API_URL = 'https://script.google.com/macros/s/AKfycbyQJGH5kD0Lq6e3X2yY3Z4a5b6c7d8e9f0g1h2i3j4k5l6m7n8o9p0q/exec';
+// GESASSISTIDA - app.js completo - CORRIGIDO
+// NÃO define API_URL aqui. A API_URL fica no pws.js e é usada aqui como global.
 let usuarioLogado = null;
 let licInfo = null;
 let empSel = 'TODAS';
@@ -7,30 +7,37 @@ let compSel = '12/2026';
 let dadosCache = { empresas: [], fornecedores: [], notasEntrada: [], notasSaida: [], apuracao: [], dashboard: null, usuarios: [] };
 let telaAtual = 'dashboard';
 
+function getApiUrl(){
+  if(typeof API_URL !== 'undefined' && API_URL) return API_URL;
+  if(typeof window !== 'undefined' && window.API_URL) return window.API_URL;
+  if(typeof window !== 'undefined' && window.APIURL) return window.APIURL;
+  return '';
+}
 function fmtMoeda(v){ return Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
 function fmtNum(v){ return Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
 function fmtCnpj(v){ v=String(v||'').replace(/\D/g,''); if(v.length===14) return v.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/,'$1.$2.$3/$4-$5'); return v; }
+function el(id){ return document.getElementById(id); }
 
 async function chamarBackend(acao, dados){
   dados = dados || {};
   dados.acao = acao;
-  if(acao!=='validarLogin' && usuarioLogado && usuarioLogado.email) dados.usuarioLogado = usuarioLogado.email;
+  if(usuarioLogado && usuarioLogado.email) dados.usuarioLogado = usuarioLogado.email;
   if(['listarEmpresas','listarFornecedores','listarNotasEntrada','listarNotasSaida','getApuracao','listarApuracoes','getDashboard'].indexOf(acao)!==-1){
     if(!dados.empresaId) dados.empresaId = empSel || 'TODAS';
     if((acao==='getApuracao'||acao==='getDashboard') && !dados.competencia) dados.competencia = compSel;
   }
-  try{
-    const resp = await fetch(API_URL, { method:'POST', body: JSON.stringify(dados) });
-    const txt = await resp.text();
-    try{ return JSON.parse(txt); }catch(e){ return {ok:false, msg:'Resposta inválida do servidor'}; }
-  }catch(e){ return {ok:false, msg:'Erro de conexão: '+e.message}; }
+  var url = getApiUrl();
+  if(!url) throw new Error('API_URL não encontrada no pws.js');
+  var resp = await fetch(url, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(dados) });
+  var txt = await resp.text();
+  try{ return JSON.parse(txt); }catch(e){ return {ok:false, msg:'Resposta inválida do servidor'}; }
 }
 
 function showScreen(nome){
   telaAtual = nome;
-  document.querySelectorAll('.screen').forEach(function(el){ el.classList.remove('active'); });
-  var el = document.getElementById('screen-'+nome);
-  if(el) el.classList.add('active');
+  document.querySelectorAll('.screen').forEach(function(e){ e.classList.remove('active'); });
+  var s = el('screen-'+nome);
+  if(s) s.classList.add('active');
   document.querySelectorAll('.nav-item').forEach(function(n){ n.classList.toggle('active', n.dataset.screen===nome); });
   if(nome==='dashboard') carregarDashboard();
   if(nome==='apuracao') carregarApuracao();
@@ -42,32 +49,47 @@ function showScreen(nome){
 }
 
 async function fazerLogin(){
-  var email = document.getElementById('loginEmail').value.trim();
-  var senha = document.getElementById('loginSenha').value;
+  var emailEl = el('loginEmail') || el('email') || document.querySelector('input[type="email"]');
+  var senhaEl = el('loginSenha') || el('senha') || el('password') || document.querySelector('input[type="password"]');
+  var email = emailEl ? emailEl.value.trim() : '';
+  var senha = senhaEl ? senhaEl.value : '';
   if(!email || !senha){ alert('Informe e-mail e senha'); return; }
-  var r = await chamarBackend('validarLogin', {email:email, senha:senha});
-  if(!r || !r.ok){ alert(r && r.msg ? r.msg : 'Login falhou'); return; }
-  usuarioLogado = r.usuario;
-  licInfo = r.lic;
-  document.getElementById('loginScreen').style.display='none';
-  document.getElementById('appScreen').style.display='block';
-  var nomeEl = document.getElementById('usuarioNome');
-  if(nomeEl) nomeEl.textContent = usuarioLogado.nome || usuarioLogado.email;
-  await carregarEmpresasSelect();
-  await carregarDashboard();
+  var btn = el('btnLogin');
+  var txtAntigo = btn ? btn.textContent : '';
+  if(btn){ btn.disabled = true; btn.textContent = 'Entrando...'; }
+  try{
+    var r = await chamarBackend('validarLogin', {email:email, senha:senha});
+    if(!r || !r.ok){ alert((r && r.msg) ? r.msg : 'Login falhou'); return; }
+    usuarioLogado = r.usuario || {email:email, nome:email};
+    licInfo = r.lic;
+    var loginScreen = el('loginScreen') || el('login');
+    var appScreen = el('appScreen') || el('app');
+    if(loginScreen) loginScreen.style.display='none';
+    if(appScreen) appScreen.style.display='block';
+    var nomeEl = el('usuarioNome');
+    if(nomeEl) nomeEl.textContent = usuarioLogado.nome || usuarioLogado.email;
+    await carregarEmpresasSelect();
+    await carregarDashboard();
+  }catch(e){
+    alert('Erro de conexão: '+e.message);
+  }finally{
+    if(btn){ btn.disabled = false; btn.textContent = txtAntigo || 'Entrar'; }
+  }
 }
 
 function sair(){
   usuarioLogado = null;
-  document.getElementById('appScreen').style.display='none';
-  document.getElementById('loginScreen').style.display='block';
+  var loginScreen = el('loginScreen') || el('login');
+  var appScreen = el('appScreen') || el('app');
+  if(appScreen) appScreen.style.display='none';
+  if(loginScreen) loginScreen.style.display='block';
 }
 
 async function carregarEmpresasSelect(){
   var r = await chamarBackend('listarEmpresas', {});
   var lista = Array.isArray(r) ? r : (r.empresas || []);
   dadosCache.empresas = lista;
-  var sel = document.getElementById('empresaSelect');
+  var sel = el('empresaSelect');
   if(!sel) return;
   sel.innerHTML = '<option value="TODAS">Todas as Empresas</option>';
   lista.forEach(function(e){
@@ -85,7 +107,7 @@ async function carregarEmpresasSelect(){
     if(telaAtual==='notasEntrada') listarNotasEntradaGrid();
     if(telaAtual==='notasSaida') listarNotasSaidaGrid();
   };
-  var comp = document.getElementById('competenciaSelect');
+  var comp = el('competenciaSelect');
   if(comp){
     comp.onchange = function(){
       compSel = comp.value;
@@ -101,40 +123,30 @@ function empresaAtualNome(){
   return e ? ((e.nome||e.razao||'') + ' - ' + fmtCnpj(e.cnpj)) : '';
 }
 
-// ============ DASHBOARD - CORRIGIDO: FORNECEDORES FILTRADOS PELA EMPRESA ============
+// ============ DASHBOARD - FORNECEDORES FILTRADOS PELA EMPRESA ============
 async function carregarDashboard(){
   var r = await chamarBackend('getDashboard', {competencia:compSel, empresaId:empSel});
-  if(!r || r.ok===false){ return; }
+  if(!r || r.ok===false) return;
   dadosCache.dashboard = r;
-  // Usa só os fornecedores que já vieram filtrados do backend pela empresa selecionada
-  // Antes o front ignorava esse campo e buscava todos de novo sem filtro
   var fornFiltrados = Array.isArray(r.fornecedores) ? r.fornecedores : [];
   dadosCache.fornecedores = fornFiltrados;
-
-  var elDeb = document.getElementById('dashDebitos');
-  if(elDeb) elDeb.textContent = fmtNum(r.debitos);
-  var elCre = document.getElementById('dashCreditos');
-  if(elCre) elCre.textContent = fmtNum(r.creditos);
-  var elTrav = document.getElementById('dashTravado');
-  if(elTrav) elTrav.textContent = fmtNum(r.travado);
-  var elSaldo = document.getElementById('dashSaldo');
-  if(elSaldo) elSaldo.textContent = fmtNum(r.saldo);
-  var elResumo = document.getElementById('dashResumo');
-  if(elResumo) elResumo.textContent = 'Débitos '+fmtNum(r.debitos)+' | Créditos '+fmtNum(r.creditos)+' | Saldo '+fmtNum(r.saldo);
-  var elTitulo = document.getElementById('dashResumoTitulo');
-  if(elTitulo) elTitulo.textContent = 'Resumo do mês - '+compSel+' - '+empresaAtualNome();
+  var setTxt = function(id, v){ var e=el(id); if(e) e.textContent=v; };
+  setTxt('dashDebitos', fmtNum(r.debitos));
+  setTxt('dashCreditos', fmtNum(r.creditos));
+  setTxt('dashTravado', fmtNum(r.travado));
+  setTxt('dashSaldo', fmtNum(r.saldo));
+  setTxt('dashResumo', 'Débitos '+fmtNum(r.debitos)+' | Créditos '+fmtNum(r.creditos)+' | Saldo '+fmtNum(r.saldo));
+  setTxt('dashResumoTitulo', 'Resumo do mês - '+compSel+' - '+empresaAtualNome());
   renderFornecedoresDashboard(fornFiltrados);
 }
 
 function renderFornecedoresDashboard(lista){
-  var cont = document.getElementById('listaFornecedoresDash');
-  var cont2 = document.getElementById('listaFornecedores');
-  var alvo = cont || cont2;
+  var alvo = el('listaFornecedoresDash') || el('listaFornecedores');
   if(!alvo) return;
-  var contagem = document.getElementById('fornecedoresCount');
+  var contagem = el('fornecedoresCount');
   if(contagem) contagem.textContent = lista.length + ' de ' + lista.length + ' registro(s)';
   if(!lista.length){
-    alvo.innerHTML = '<div style="padding:12px;color:#666;">Nenhum fornecedor para esta empresa nesta competência.</div>';
+    alvo.innerHTML = '<div style="padding:12px;color:#666;">Nenhum fornecedor para esta empresa.</div>';
     return;
   }
   alvo.innerHTML = lista.map(function(f){
@@ -149,7 +161,7 @@ async function carregarApuracao(){
   var r = await chamarBackend('getApuracao', {competencia:compSel, empresaId:empSel});
   if(!r || r.ok===false) return;
   dadosCache.apuracao = r.historico || [];
-  var setTxt = function(id, v){ var el=document.getElementById(id); if(el) el.textContent=v; };
+  var setTxt = function(id, v){ var e=el(id); if(e) e.textContent=v; };
   setTxt('apDebitos', fmtNum(r.debitos));
   setTxt('apCreditos', fmtNum(r.creditos));
   setTxt('apTravado', fmtNum(r.travado));
@@ -161,7 +173,7 @@ async function carregarApuracao(){
   renderHistoricoApuracao(dadosCache.apuracao);
 }
 function renderHistoricoApuracao(hist){
-  var tbody = document.getElementById('historicoApuracao');
+  var tbody = el('historicoApuracao');
   if(!tbody) return;
   if(!hist || !hist.length){ tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">Nenhum registro.</td></tr>'; return; }
   tbody.innerHTML = hist.map(function(h){
@@ -171,12 +183,10 @@ function renderHistoricoApuracao(hist){
 
 // ============ FORNECEDORES ============
 async function listarFornecedoresGrid(){
-  // CORRIGIDO: passa a empresa selecionada, antes chamava sem filtro e trazia todos
   var r = await chamarBackend('listarFornecedores', {empresaId:empSel});
   var lista = Array.isArray(r) ? r : (r.fornecedores || []);
-  // Se veio do Dashboard, mantém o cache filtrado; senão atualiza com a lista filtrada
   if(telaAtual==='fornecedores') dadosCache.fornecedores = lista;
-  var tbody = document.getElementById('tabelaFornecedores');
+  var tbody = el('tabelaFornecedores');
   if(!tbody) return;
   if(!lista.length){ tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">Nenhum fornecedor para esta empresa.</td></tr>'; return; }
   tbody.innerHTML = lista.map(function(f){
@@ -189,7 +199,7 @@ async function listarEmpresasGrid(){
   var r = await chamarBackend('listarEmpresas', {});
   var lista = Array.isArray(r) ? r : (r.empresas || []);
   dadosCache.empresas = lista;
-  var tbody = document.getElementById('tabelaEmpresas');
+  var tbody = el('tabelaEmpresas');
   if(!tbody) return;
   tbody.innerHTML = lista.map(function(e){
     return '<tr><td>'+(e.nome||e.razao||'')+'</td><td>'+fmtCnpj(e.cnpj)+'</td><td>'+(e.municipio||'')+'/'+(e.uf||'')+'</td><td>'+(e.regime||'')+'</td><td>'+(e.status||'')+'</td></tr>';
@@ -201,19 +211,19 @@ async function listarUsuariosGrid(){
   var r = await chamarBackend('listarUsuarios', {});
   var lista = Array.isArray(r) ? r : (r.usuarios || []);
   dadosCache.usuarios = lista;
-  var tbody = document.getElementById('tabelaUsuarios');
+  var tbody = el('tabelaUsuarios');
   if(!tbody) return;
   tbody.innerHTML = lista.map(function(u){
     return '<tr><td>'+(u.nome||'')+'</td><td>'+(u.email||'')+'</td><td>'+(u.perfil||'')+'</td><td>'+(u.ativo||'')+'</td></tr>';
   }).join('');
 }
 
-// ============ NOTAS ENTRADA / SAÍDA ============
+// ============ NOTAS ============
 async function listarNotasEntradaGrid(){
   var r = await chamarBackend('listarNotasEntrada', {empresaId:empSel});
   var lista = Array.isArray(r) ? r : [];
   dadosCache.notasEntrada = lista;
-  var tbody = document.getElementById('tabelaNotasEntrada');
+  var tbody = el('tabelaNotasEntrada');
   if(!tbody) return;
   if(!lista.length){ tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">Nenhum registro.</td></tr>'; return; }
   tbody.innerHTML = lista.map(function(n){
@@ -224,7 +234,7 @@ async function listarNotasSaidaGrid(){
   var r = await chamarBackend('listarNotasSaida', {empresaId:empSel});
   var lista = Array.isArray(r) ? r : [];
   dadosCache.notasSaida = lista;
-  var tbody = document.getElementById('tabelaNotasSaida');
+  var tbody = el('tabelaNotasSaida');
   if(!tbody) return;
   if(!lista.length){ tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">Nenhum registro.</td></tr>'; return; }
   tbody.innerHTML = lista.map(function(n){
@@ -232,19 +242,19 @@ async function listarNotasSaidaGrid(){
   }).join('');
 }
 
-// ============ SALVAR / EXCLUIR ============
+// ============ SALVAR ============
 async function salvarEmpresaForm(){
   var dados = {
-    id: document.getElementById('empId') ? document.getElementById('empId').value : '',
-    cnpj: document.getElementById('empCnpj') ? document.getElementById('empCnpj').value : '',
-    nome: document.getElementById('empNome') ? document.getElementById('empNome').value : '',
-    fantasia: document.getElementById('empFantasia') ? document.getElementById('empFantasia').value : '',
-    cep: document.getElementById('empCep') ? document.getElementById('empCep').value : '',
-    endereco: document.getElementById('empEndereco') ? document.getElementById('empEndereco').value : '',
-    numero: document.getElementById('empNumero') ? document.getElementById('empNumero').value : '',
-    municipio: document.getElementById('empMunicipio') ? document.getElementById('empMunicipio').value : '',
-    uf: document.getElementById('empUf') ? document.getElementById('empUf').value : '',
-    regime: document.getElementById('empRegime') ? document.getElementById('empRegime').value : 'Lucro Real',
+    id: el('empId') ? el('empId').value : '',
+    cnpj: el('empCnpj') ? el('empCnpj').value : '',
+    nome: el('empNome') ? el('empNome').value : '',
+    fantasia: el('empFantasia') ? el('empFantasia').value : '',
+    cep: el('empCep') ? el('empCep').value : '',
+    endereco: el('empEndereco') ? el('empEndereco').value : '',
+    numero: el('empNumero') ? el('empNumero').value : '',
+    municipio: el('empMunicipio') ? el('empMunicipio').value : '',
+    uf: el('empUf') ? el('empUf').value : '',
+    regime: el('empRegime') ? el('empRegime').value : 'Lucro Real',
     status: 'ATIVO'
   };
   var r = await chamarBackend('salvarEmpresa', {dados:dados});
@@ -253,16 +263,16 @@ async function salvarEmpresaForm(){
 }
 async function salvarFornecedorForm(){
   var dados = {
-    id: document.getElementById('fornId') ? document.getElementById('fornId').value : '',
-    cnpj: document.getElementById('fornCnpj') ? document.getElementById('fornCnpj').value : '',
-    razao: document.getElementById('fornRazao') ? document.getElementById('fornRazao').value : '',
-    fantasia: document.getElementById('fornFantasia') ? document.getElementById('fornFantasia').value : '',
-    cep: document.getElementById('fornCep') ? document.getElementById('fornCep').value : '',
-    endereco: document.getElementById('fornEndereco') ? document.getElementById('fornEndereco').value : '',
-    numero: document.getElementById('fornNumero') ? document.getElementById('fornNumero').value : '',
-    municipio: document.getElementById('fornMunicipio') ? document.getElementById('fornMunicipio').value : '',
-    uf: document.getElementById('fornUf') ? document.getElementById('fornUf').value : '',
-    score: document.getElementById('fornScore') ? document.getElementById('fornScore').value : 'VERDE',
+    id: el('fornId') ? el('fornId').value : '',
+    cnpj: el('fornCnpj') ? el('fornCnpj').value : '',
+    razao: el('fornRazao') ? el('fornRazao').value : '',
+    fantasia: el('fornFantasia') ? el('fornFantasia').value : '',
+    cep: el('fornCep') ? el('fornCep').value : '',
+    endereco: el('fornEndereco') ? el('fornEndereco').value : '',
+    numero: el('fornNumero') ? el('fornNumero').value : '',
+    municipio: el('fornMunicipio') ? el('fornMunicipio').value : '',
+    uf: el('fornUf') ? el('fornUf').value : '',
+    score: el('fornScore') ? el('fornScore').value : 'VERDE',
     travado: 0, status:'ATIVO'
   };
   var r = await chamarBackend('salvarFornecedor', {dados:dados});
@@ -270,20 +280,12 @@ async function salvarFornecedorForm(){
   if(r.ok) listarFornecedoresGrid();
 }
 
-// ============ IMPORTAÇÃO XML ============
+// ============ XML ============
 function parseXmlNota(xmlText){
   var parser = new DOMParser();
   var doc = parser.parseFromString(xmlText, 'text/xml');
-  function txt(tag){
-    var el = doc.getElementsByTagName(tag)[0];
-    return el ? el.textContent.trim() : '';
-  }
-  function txtAll(tag){
-    var els = doc.getElementsByTagName(tag);
-    var out=[];
-    for(var i=0;i<els.length;i++) out.push(els[i].textContent.trim());
-    return out;
-  }
+  function txt(tag){ var e = doc.getElementsByTagName(tag)[0]; return e ? e.textContent.trim() : ''; }
+  function txtAll(tag){ var els = doc.getElementsByTagName(tag); var out=[]; for(var i=0;i<els.length;i++) out.push(els[i].textContent.trim()); return out; }
   var cnpjEmit = txt('CNPJ') || '';
   var cnpjs = txtAll('CNPJ');
   var cnpjDest = cnpjs.length>1 ? cnpjs[1] : '';
@@ -301,20 +303,8 @@ function parseXmlNota(xmlText){
     var a = cbsEls[0].getElementsByTagName('pCBS')[0];
     if(a) aliquota = parseFloat(a.textContent)||0;
   }
-  // Regra CBS: se não tem CBS no XML, alíquota fica 0, não volta para 1%
   if(!cbsEls.length){ vCBS = 0; aliquota = 0; baseCbs = vNF; }
-  var chNFe = txt('chNFe') || '';
-  var nNF = txt('nNF') || '';
-  var xNomeEmit = txt('xNome') || '';
-  var tipo = 'ENTRADA';
-  return {
-    tipo: tipo, data: dhEmi, competencia: competencia,
-    fornecedorCnpj: cnpjEmit, fornecedorNome: xNomeEmit,
-    cnpjEmitente: cnpjEmit, cnpjDestinatario: cnpjDest,
-    chave: chNFe, numeroNf: nNF, valorTotal: vNF,
-    baseCbs: baseCbs, aliquota: aliquota, valorCbs: vCBS,
-    travado: 0, statusConciliacao:'PENDENTE', flagRad:'', decisaoRad:'', xmlDriveId:'', status:'ATIVO'
-  };
+  return { tipo:'ENTRADA', data:dhEmi, competencia:competencia, fornecedorCnpj:cnpjEmit, fornecedorNome:txt('xNome'), cnpjEmitente:cnpjEmit, cnpjDestinatario:cnpjDest, chave:txt('chNFe'), numeroNf:txt('nNF'), valorTotal:vNF, baseCbs:baseCbs, aliquota:aliquota, valorCbs:vCBS, travado:0, statusConciliacao:'PENDENTE', flagRad:'', decisaoRad:'', xmlDriveId:'', status:'ATIVO' };
 }
 async function importarXmlFiles(files){
   var notas = [];
@@ -330,26 +320,19 @@ async function importarXmlFiles(files){
   if(telaAtual==='notasEntrada') listarNotasEntradaGrid();
   if(telaAtual==='notasSaida') listarNotasSaidaGrid();
 }
+async function buscarCNPJReceita(cnpj){ return await chamarBackend('buscarCNPJReceita', {cnpj:cnpj}); }
+async function buscarCEP(cep){ return await chamarBackend('buscarCEP', {cep:cep}); }
 
-// ============ BUSCA CNPJ / CEP ============
-async function buscarCNPJReceita(cnpj){
-  var r = await chamarBackend('buscarCNPJReceita', {cnpj:cnpj});
-  return r;
-}
-async function buscarCEP(cep){
-  var r = await chamarBackend('buscarCEP', {cep:cep});
-  return r;
-}
-
-// ============ INIT ============
 document.addEventListener('DOMContentLoaded', function(){
-  var btnLogin = document.getElementById('btnLogin');
+  var btnLogin = el('btnLogin');
   if(btnLogin) btnLogin.addEventListener('click', fazerLogin);
-  var btnSair = document.getElementById('btnSair');
+  var btnSair = el('btnSair');
   if(btnSair) btnSair.addEventListener('click', sair);
   document.querySelectorAll('.nav-item').forEach(function(n){
     n.addEventListener('click', function(){ showScreen(n.dataset.screen); });
   });
-  var fileInput = document.getElementById('xmlInput');
+  var fileInput = el('xmlInput');
   if(fileInput) fileInput.addEventListener('change', function(e){ importarXmlFiles(e.target.files); });
+  var senhaEl = el('loginSenha');
+  if(senhaEl) senhaEl.addEventListener('keydown', function(e){ if(e.key==='Enter') fazerLogin(); });
 });
