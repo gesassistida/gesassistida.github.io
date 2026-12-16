@@ -1,234 +1,268 @@
-// Usa a URL do pws.js - não usa google.script.run no GitHub
+// js/app.js - GESASSISTIDA - COMPLETO
+// Roda no GitHub (fetch) e no Apps Script (google.script.run)
+// Fase 2: CBS REAL - se não achar <vCBS>, valorCbs=0, aliquota=0, flag SEM_CBS. NUNCA chuta 1%.
+
+// ===== CONFIG =====
+window.GES_PWS = window.GES_PWS || {};
+window.GES_PWS.APPS_SCRIPT_URL = window.GES_PWS.APPS_SCRIPT_URL || window.APPS_SCRIPT_URL || 'https://script.google.com/macros/s/SEU_ID/exec';
+
+// ===== BACKEND UNIVERSAL - GitHub + Apps Script =====
 function chamarBackend(funcao, params){
-  var url = (window.GES_PWS && window.GES_PWS.APPS_SCRIPT_URL) || window.APPS_SCRIPT_URL;
+  // Dentro do Apps Script
+  if(window.google && google.script && google.script.run){
+    return new Promise(function(resolve, reject){
+      var run = google.script.run.withSuccessHandler(function(r){ resolve(r); }).withFailureHandler(function(e){ reject(e); });
+      // Apps Script espera 1 parametro
+      if(funcao === 'buscarCNPJReceita' || funcao === 'buscarCEP'){
+        run[funcao](params);
+      } else {
+        run[funcao](params);
+      }
+    });
+  }
+  // No GitHub
+  var url = window.GES_PWS.APPS_SCRIPT_URL;
   var acao = funcao;
   if(funcao === 'fazerLogin') acao = 'validarLogin';
   if(funcao === 'carregarDashboard') acao = 'getDashboard';
   if(funcao === 'carregarApuracao') acao = 'getApuracao';
   if(funcao === 'listarCompetencias') acao = 'listarApuracoes';
+
   var p = params;
   if(typeof params === 'string'){
-    if(funcao === 'buscarCNPJReceita' || funcao === 'buscarCNPJ') p = {cnpj: params};
-    else if(funcao === 'buscarCEP') p = {cep: params};
-    else p = {valor: params};
+    if(funcao === 'buscarCNPJReceita') p = { cnpj: params };
+    else if(funcao === 'buscarCEP') p = { cep: params };
+    else p = { valor: params };
   }
-  var body = Object.assign({}, p || {}, {acao: acao, dados: p || {}});
-  if(acao === 'validarLogin'){
-    body.email = p.email;
-    body.senha = p.senha;
-    body.senhaHash = p.senhaHash || p.senha;
-  }
-  if(acao === 'buscarCNPJReceita'){
-    body.cnpj = p.cnpj;
-  }
-  if(acao === 'buscarCEP'){
-    body.cep = p.cep;
-  }
-  return fetch(url, {method:'POST', body: JSON.stringify(body)}).then(function(r){ return r.json(); });
+  var body = Object.assign({}, p || {}, { acao: acao, dados: p || {} });
+  if(acao === 'validarLogin'){ body.email = p.email; body.senha = p.senha; body.senhaHash = p.senhaHash || p.senha; }
+  if(acao === 'buscarCNPJReceita') body.cnpj = p.cnpj;
+  if(acao === 'buscarCEP') body.cep = p.cep;
+  if(acao === 'getApuracao' || acao === 'getDashboard'){ body.competencia = p.competencia; body.empresaId = p.empresaId || 'TODAS'; }
+  if(acao === 'importarNotasXml'){ body.notas = p.notas; body.usuarioLogado = p.usuarioLogado; body.empresaId = p.empresaId; }
+
+  return fetch(url, { method: 'POST', body: JSON.stringify(body) }).then(function(r){ return r.json(); });
 }
 
-// Compatibilidade: cria um google.script.run falso que usa o fetch acima
-if(typeof google === 'undefined'){
-  window.google = { script: { run: {} } };
-  var _metodos = ['fazerLogin','listarEmpresas','listarUsuarios','listarFornecedores','listarNotasEntrada','listarNotasSaida','carregarDashboard','carregarApuracao','listarCompetencias','verificarSaude','salvarEmpresa','salvarUsuario','salvarFornecedor','salvarNotaEntrada','salvarNotaSaida','excluirEmpresa','excluirUsuario','excluirFornecedor','excluirNotaEntrada','excluirNotaSaida','buscarCNPJReceita','buscarCEP','importarNotasXml','importarFornecedoresXml'];
-  _metodos.forEach(function(nome){
-    window.google.script.run[nome] = function(){
-      var args = Array.prototype.slice.call(arguments);
-      var self = window.google.script.run;
-      var ok = self._ok, fail = self._fail;
-      self._ok = null; self._fail = null;
-      var params = args.length === 1 ? args[0] : args;
-      // carregarDashboard / carregarApuracao vinham com 2 args
-      if(nome === 'carregarDashboard' || nome === 'carregarApuracao'){
-        params = {empresaId: args[0], competencia: args[1]};
+function getVal(id){ var el = document.getElementById(id); return el ? el.value : ''; }
+function setVal(id, v){ var el = document.getElementById(id); if(el) el.value = v || ''; }
+function num(v){ var n = Number(String(v || '').replace(',', '.')); return isNaN(n) ? 0 : n; }
+
+// ===== CNPJ / CEP - usa extrairCnpj do Code.gs =====
+function buscarCNPJ(){
+  var cnpj = getVal('f-cnpj');
+  if(!cnpj){ alert('Informe o CNPJ'); return; }
+  chamarBackend('buscarCNPJReceita', cnpj).then(function(res){
+    if(!res || !res.ok){ alert(res && res.msg ? res.msg : 'CNPJ não encontrado'); return; }
+    setVal('f-razao', res.razao);
+    setVal('f-fantasia', res.fantasia);
+    setVal('f-cep', res.cep);
+    setVal('f-endereco', res.endereco);
+    setVal('f-numero', res.numero);
+    setVal('f-municipio', res.municipio);
+    setVal('f-uf', res.uf);
+  }).catch(function(e){ alert('Erro ao buscar CNPJ: ' + e.message); });
+}
+
+function buscarCEP(){
+  var cep = getVal('f-cep');
+  if(!cep) return;
+  chamarBackend('buscarCEP', cep).then(function(res){
+    if(!res || !res.ok) return;
+    setVal('f-endereco', res.endereco);
+    setVal('f-municipio', res.municipio);
+    setVal('f-uf', res.uf);
+  });
+}
+
+// ===== XML - CBS REAL =====
+function getTexto(parent, tag){
+  if(!parent) return '';
+  var els = parent.getElementsByTagName(tag);
+  if(!els || els.length === 0) return '';
+  return (els[0].textContent || '').trim();
+}
+function getTextoEmBloco(bloco, tag){
+  if(!bloco) return '';
+  var els = bloco.getElementsByTagName(tag);
+  if(!els || els.length === 0) return '';
+  return (els[0].textContent || '').trim();
+}
+
+function extrairCBS(detNode){
+  var imposto = detNode.getElementsByTagName('imposto')[0] || detNode;
+  var cbsNode = null;
+  var list = imposto.getElementsByTagName('CBS');
+  if(list && list.length > 0) cbsNode = list[0];
+  var vCBS = '', vBC = '', pCBS = '';
+  if(cbsNode){
+    vCBS = getTextoEmBloco(cbsNode, 'vCBS');
+    vBC = getTextoEmBloco(cbsNode, 'vBC');
+    pCBS = getTextoEmBloco(cbsNode, 'pCBS');
+  } else {
+    vCBS = getTexto(imposto, 'vCBS');
+    vBC = getTexto(imposto, 'vBC');
+    pCBS = getTexto(imposto, 'pCBS');
+  }
+  var valorCbs = vCBS ? num(vCBS) : 0;
+  var baseCbs = vBC ? num(vBC) : 0;
+  var aliquota = pCBS ? num(pCBS) : 0;
+  if(valorCbs > 0 && aliquota === 0 && baseCbs > 0) aliquota = (valorCbs / baseCbs) * 100;
+  var semCBS = (valorCbs === 0);
+  return {
+    valorCbs: Math.round(valorCbs * 100) / 100,
+    baseCbs: Math.round(baseCbs * 100) / 100,
+    aliquota: Math.round(aliquota * 10000) / 10000,
+    semCBS: semCBS,
+    flagRad: semCBS ? 'SEM_CBS' : '',
+    statusConciliacao: semCBS ? 'PENDENTE_CBS' : 'PENDENTE'
+  };
+}
+
+function extrairEmitente(infNFe){
+  var emit = infNFe.getElementsByTagName('emit')[0];
+  if(!emit) return {};
+  var ender = emit.getElementsByTagName('enderEmit')[0];
+  return { cnpj: getTexto(emit, 'CNPJ'), razao: getTexto(emit, 'xNome'), fantasia: getTexto(emit, 'xFant'), cep: ender ? getTexto(ender, 'CEP') : '', endereco: ender ? getTexto(ender, 'xLgr') : '', numero: ender ? getTexto(ender, 'nro') : '', municipio: ender ? getTexto(ender, 'xMun') : '', uf: ender ? getTexto(ender, 'UF') : '' };
+}
+function extrairDestinatario(infNFe){
+  var dest = infNFe.getElementsByTagName('dest')[0];
+  if(!dest) return {};
+  var ender = dest.getElementsByTagName('enderDest')[0];
+  return { cnpj: getTexto(dest, 'CNPJ') || getTexto(dest, 'CPF'), razao: getTexto(dest, 'xNome'), cep: ender ? getTexto(ender, 'CEP') : '', endereco: ender ? getTexto(ender, 'xLgr') : '', numero: ender ? getTexto(ender, 'nro') : '', municipio: ender ? getTexto(ender, 'xMun') : '', uf: ender ? getTexto(ender, 'UF') : '' };
+}
+
+function parseNFeXML(textoXML){
+  var parser = new DOMParser();
+  var doc = parser.parseFromString(textoXML, 'text/xml');
+  if(doc.getElementsByTagName('parsererror').length > 0) throw new Error('XML inválido');
+  var infNFe = doc.getElementsByTagName('infNFe')[0];
+  if(!infNFe) throw new Error('Não é NFe');
+  var ide = infNFe.getElementsByTagName('ide')[0];
+  var total = infNFe.getElementsByTagName('total')[0];
+  var icmsTot = total ? total.getElementsByTagName('ICMSTot')[0] : null;
+  var chave = '';
+  var prot = doc.getElementsByTagName('chNFe')[0];
+  if(prot) chave = prot.textContent.trim();
+  if(!chave && infNFe.getAttribute('Id')) chave = infNFe.getAttribute('Id').replace('NFe', '');
+  var emit = extrairEmitente(infNFe);
+  var dest = extrairDestinatario(infNFe);
+  var dataEmissao = getTexto(ide, 'dhEmi') || getTexto(ide, 'dEmi');
+  var dataFmt = '';
+  if(dataEmissao){
+    if(dataEmissao.indexOf('T') !== -1){ var d = new Date(dataEmissao); dataFmt = String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0') + '/' + d.getFullYear(); }
+    else if(/^\d{4}-\d{2}-\d{2}$/.test(dataEmissao)){ var p = dataEmissao.split('-'); dataFmt = p[2] + '/' + p[1] + '/' + p[0]; }
+    else dataFmt = dataEmissao;
+  }
+  var competencia = '';
+  if(dataFmt && dataFmt.indexOf('/') !== -1){ var pp = dataFmt.split('/'); competencia = pp[1] + '/' + pp[2]; }
+  var numeroNf = getTexto(ide, 'nNF');
+  var valorTotal = icmsTot ? num(getTexto(icmsTot, 'vNF')) : 0;
+  var dets = infNFe.getElementsByTagName('det');
+  var somaCBS = 0, somaBase = 0, qtdSem = 0;
+  for(var i=0;i<dets.length;i++){ var c = extrairCBS(dets[i]); somaCBS += c.valorCbs; somaBase += c.baseCbs; if(c.semCBS) qtdSem++; }
+  somaCBS = Math.round(somaCBS*100)/100; somaBase = Math.round(somaBase*100)/100;
+  var aliquotaMedia = 0;
+  if(somaBase > 0 && somaCBS > 0) aliquotaMedia = (somaCBS / somaBase) * 100;
+  aliquotaMedia = Math.round(aliquotaMedia*10000)/10000;
+  var semCBSGeral = (somaCBS === 0);
+  var flagRad = '';
+  if(semCBSGeral) flagRad = 'SEM_CBS'; else if(qtdSem > 0) flagRad = 'CBS_PARCIAL';
+  return {
+    chave: chave, numeroNf: numeroNf, data: dataFmt, competencia: competencia,
+    valorTotal: valorTotal, baseCbs: somaBase, aliquota: aliquotaMedia, valorCbs: somaCBS,
+    travado: 0, flagRad: flagRad, statusConciliacao: semCBSGeral ? 'PENDENTE_CBS' : 'PENDENTE',
+    semCBS: semCBSGeral, qtdItens: dets.length, qtdItensSemCBS: qtdSem,
+    cnpjEmitente: emit.cnpj, cnpjDestinatario: dest.cnpj,
+    emitente: emit, destinatario: dest, empresa: emit, fornecedor: emit,
+    fornecedorCnpj: emit.cnpj, fornecedorNome: emit.razao, cliente: dest.razao, xmlDriveId: ''
+  };
+}
+
+function notasDeXMLs(textos, empresaIdLogada, empresasCadastradas){
+  var notas = [], fornecedores = [], empresasNovas = [], erros = [];
+  for(var i=0;i<textos.length;i++){
+    try{
+      var n = parseNFeXML(textos[i]);
+      var cnpjDest = String(n.cnpjDestinatario || '').replace(/\D/g,'');
+      var ehSaida = false;
+      if(empresasCadastradas){
+        for(var e=0;e<empresasCadastradas.length;e++){
+          var cEmp = String(empresasCadastradas[e].cnpj || '').replace(/\D/g,'');
+          if(cEmp && cEmp === cnpjDest) { ehSaida = true; break; }
+          if(cEmp && cnpjDest && cEmp.substring(0,8) === cnpjDest.substring(0,8)) { ehSaida = true; break; }
+        }
       }
-      chamarBackend(nome, params).then(function(res){ if(ok) ok(res); }).catch(function(e){ if(fail) fail(e); });
-    };
-  });
-  window.google.script.run.withSuccessHandler = function(cb){ window.google.script.run._ok = cb; return window.google.script.run; };
-  window.google.script.run.withFailureHandler = function(cb){ window.google.script.run._fail = cb; return window.google.script.run; };
-}
-var USUARIO_LOGADO=null, USUARIO_LOGADO_EMAIL='', dadosCache={notasEntrada:[],notasSaida:[],fornecedores:[],empresas:[],usuarios:[],apuracao:[]}, ordenacaoAtual={}, loginEmAndamento=false;
-function getEl(id){ return document.getElementById(id); }
-function getVal(id){ var e=getEl(id); return e?e.value:''; }
-function setVal(id,v){ var e=getEl(id); if(e) e.value=(v==null?'':v); }
-function getUsuarioLogadoEmail(){ return USUARIO_LOGADO_EMAIL||(USUARIO_LOGADO?USUARIO_LOGADO.email:''); }
-function fmtCNPJ(c){ if(!c) return ''; var s=String(c).replace(/\D/g,''); if(!s) return ''; if(s.length===11) return s; if(s.length<14) s=s.padStart(14,'0'); if(s.length>14) s=s.slice(-14); return s; }
-function fmtValor(v){ var n=Number(v||0); if(isNaN(n)) n=0; return n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
-function fmtDataCadastro(v){ if(!v) return ''; try{ var d=new Date(v); if(!isNaN(d.getTime())){ return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); } }catch(e){} return esc(String(v)); }
-function nomeUsuario(email){ if(!email) return ''; var u=(dadosCache.usuarios||[]).find(function(x){ return String(x.email||'').toLowerCase()===String(email).toLowerCase(); }); if(u && u.nome) return u.nome; if(USUARIO_LOGADO && String(USUARIO_LOGADO.email||'').toLowerCase()===String(email).toLowerCase() && USUARIO_LOGADO.nome) return USUARIO_LOGADO.nome; return email; }
-function fmtCompetenciaFront(v){ if(!v) return ''; var s=String(v).trim(); if(/^\d{2}\/\d{4}$/.test(s)) return s; if(/^\d{4}-\d{2}/.test(s)) return s.substring(5,7)+'/'+s.substring(0,4); var meses={Jan:'01',Feb:'02',Mar:'03',Apr:'04',May:'05',Jun:'06',Jul:'07',Aug:'08',Sep:'09',Oct:'10',Nov:'11',Dec:'12'}; var m=s.match(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2}\s+(\d{4})/); if(m) return meses[m[1]]+'/'+m[2]; var m2=s.match(/(\d{1,2})[\/\-](\d{4})/); if(m2) return ('0'+m2[1]).slice(-2)+'/'+m2[2]; return s; }
-function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-function scoreCor(s){ if(s==='VERDE') return '#22c55e'; if(s==='AMARELO') return '#eab308'; if(s==='VERMELHO') return '#ef4444'; return '#9ca3af'; }
-function getCompetenciaAtual(){ var el=getEl('competencia'); return el?fmtCompetenciaFront(el.value):''; }
-function corrigirAlinhamentoCabecalhos(){ document.querySelectorAll('table thead th').forEach(function(th){ var t=th.textContent.trim().toUpperCase(); if(t.indexOf('DÉBITO')!==-1||t.indexOf('CRÉDITO')!==-1||t.indexOf('TRAVADO')!==-1||t.indexOf('SALDO')!==-1||t.indexOf('VALOR')!==-1||t.indexOf('CBS')!==-1) th.style.textAlign='right'; else if(t==='AÇÕES') th.style.textAlign='center'; else th.style.textAlign='left'; }); }
-function carregarCompetencias(){
-  var empSel=getVal('filtro-empresa')||'TODAS';
-  var sel=getEl('competencia');
-  if(!sel) return;
-  var atual=sel.value;
-  google.script.run.withSuccessHandler(function(lista){
-    lista=(lista||[]).map(function(c){
-      if(typeof c === 'object' && c !== null) return c.competencia || c.nome || c.valor || c.comp || '';
-      return c;
-    }).filter(function(c){ return !!c; });
-    sel.innerHTML='';
-    if(!lista.length){ var o=document.createElement('option'); o.value=''; o.textContent='Sem competência'; sel.appendChild(o); return; }
-    lista.forEach(function(c){ var opt=document.createElement('option'); opt.value=c; opt.textContent=c; sel.appendChild(opt); });
-    sel.value=(atual && lista.indexOf(fmtCompetenciaFront(atual))!==-1)?fmtCompetenciaFront(atual):lista[0];
-    corrigirAlinhamentoCabecalhos(); carregarDashboard(); carregarApuracao();
-  }).listarCompetencias(empSel);
-}
-function toggleMenuAcao(id,event){ event.stopPropagation(); document.querySelectorAll('.menu-acao-dropdown').forEach(function(m){ if(m.id!=='menu-'+id) m.classList.add('hidden'); }); var menu=getEl('menu-'+id); if(menu) menu.classList.toggle('hidden'); }
-function fecharMenusAcao(){ document.querySelectorAll('.menu-acao-dropdown').forEach(function(m){ m.classList.add('hidden'); }); }
-function itemMenu(fn,id,label){ return '<button style="display:block;width:100%;padding:9px 12px;border:0;background:none;cursor:pointer;text-align:left;font-size:14px" onclick="'+fn+'(\''+id+'\')">'+label+'</button>'; }
-function acaoHtml(tipo,id){ var inner=''; if(tipo==='u') inner=itemMenu('editarUsuario',id,'✏️ Editar')+itemMenu('excluirUsuarioFront',id,'🗑️ Excluir'); if(tipo==='f') inner=itemMenu('editarFornecedor',id,'✏️ Editar')+itemMenu('excluirFornecedorFront',id,'🗑️ Excluir'); if(tipo==='e') inner=itemMenu('editarEmpresa',id,'✏️ Editar')+itemMenu('excluirEmpresaFront',id,'🗑️ Excluir'); if(tipo==='ne') inner=itemMenu('verDetalheNotaEntrada',id,'👁️ Ver detalhes')+itemMenu('excluirNotaEntradaFront',id,'🗑️ Excluir'); if(tipo==='ns') inner=itemMenu('verDetalheNotaSaida',id,'👁️ Ver detalhes')+itemMenu('excluirNotaSaidaFront',id,'🗑️ Excluir'); return '<div style="position:relative;display:inline-block"><button type="button" style="width:32px;height:32px;border:1px solid #e5e7eb;background:#fff;border-radius:8px;cursor:pointer;font-size:16px" onclick="toggleMenuAcao(\''+tipo+'-'+id+'\',event)">⋮</button><div id="menu-'+tipo+'-'+id+'" class="menu-acao-dropdown hidden" style="position:absolute;right:0;top:36px;background:#fff;border:1px solid #ddd;border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.15);z-index:50;min-width:150px;padding:4px 0">'+inner+'</div></div>'; }
-function excluirUsuarioFront(id){ fecharMenusAcao(); if(!confirm('Excluir este usuário?')) return; google.script.run.withSuccessHandler(function(){ listarUsuarios(); }).excluirUsuario(id); }
-function excluirFornecedorFront(id){ fecharMenusAcao(); if(!confirm('Excluir este fornecedor?')) return; google.script.run.withSuccessHandler(function(){ listarFornecedoresGrid(); }).excluirFornecedor(id); }
-function excluirEmpresaFront(id){ fecharMenusAcao(); if(!confirm('Excluir esta empresa?')) return; google.script.run.withSuccessHandler(function(){ listarEmpresas(); carregarCompetencias(); }).excluirEmpresa(id); }
-function excluirNotaEntradaFront(id){ fecharMenusAcao(); if(!confirm('Excluir esta nota de entrada?')) return; google.script.run.withSuccessHandler(function(){ listarNotasEntrada(); carregarCompetencias(); }).excluirNotaEntrada(id); }
-function chamarBackend(funcao, params){
-  var url = (window.GES_PWS && window.GES_PWS.APPS_SCRIPT_URL) || window.APPS_SCRIPT_URL;
-  var acao = funcao;
-  if(funcao === 'fazerLogin') acao = 'validarLogin';
-  if(funcao === 'carregarDashboard') acao = 'getDashboard';
-  if(funcao === 'carregarApuracao') acao = 'getApuracao';
-  if(funcao === 'listarCompetencias') acao = 'listarApuracoes';
-  var body = Object.assign({}, params || {}, {acao: acao, dados: params || {}});
-  if(acao === 'validarLogin'){
-    body.email = params.email;
-    body.senha = params.senha;
-    body.senhaHash = params.senhaHash || params.senha;
+      n.tipo = ehSaida ? 'SAIDA' : 'ENTRADA';
+      n.empresaId = empresaIdLogada || 'TODAS';
+      notas.push(n);
+      if(n.tipo === 'ENTRADA' && n.fornecedor && n.fornecedor.cnpj) fornecedores.push(n.fornecedor);
+      if(n.tipo === 'SAIDA' && n.empresa && n.empresa.cnpj) empresasNovas.push(n.empresa);
+    }catch(err){ erros.push({ indice: i, erro: err.message }); }
   }
-  return fetch(url, {method:'POST', body: JSON.stringify(body)}).then(function(r){ return r.json(); });
+  return { notas: notas, fornecedores: fornecedores, empresas: empresasNovas, erros: erros };
 }
 
-async function fazerLogin(){
-  if(loginEmAndamento) return;
-  var email=getVal('login-email').trim();
-  var senha=getVal('login-senha');
-  var msg=getEl('login-msg');
-  var btn=getEl('btn-login');
-  if(!email||!senha){ if(msg){ msg.innerText='Preencha e-mail e senha.'; msg.style.color='red'; } return; }
-  loginEmAndamento=true;
-  if(msg){ msg.innerText=''; }
-  if(btn){ btn.disabled=true; btn.innerText='Entrando...'; }
-  try{
-    var senhaHash=await window.hashSenhaCliente(senha);
-    var res=await chamarBackend('fazerLogin',{email:email,senha:senhaHash,senhaHash:senhaHash});
-    loginEmAndamento=false;
-    if(btn){ btn.disabled=false; btn.innerText='Entrar →'; }
-    if(!res||!res.ok){ if(msg){ msg.innerText=(res&&res.msg)||'Login inválido.'; msg.style.color='red'; } return; }
-    USUARIO_LOGADO=res.usuario;
-    USUARIO_LOGADO_EMAIL=res.usuario.email;
-    getEl('tela-login').classList.add('hidden');
-    getEl('app-conteudo').classList.remove('hidden');
-    if(msg) msg.innerText='';
-    var nt=getEl('nome-top'); if(nt) nt.innerText=res.usuario.nome||res.usuario.email;
-    var pt=getEl('perfil-top'); if(pt) pt.innerText=res.usuario.perfil||'';
-    carregarTudo();
-  }catch(e){
-    loginEmAndamento=false;
-    if(btn){ btn.disabled=false; btn.innerText='Entrar →'; }
-    if(msg){ msg.innerText='Erro: '+(e&&e.message?e.message:e); msg.style.color='red'; }
-  }
+async function importarXMLs(files){
+  var empresaId = window.empresaSelecionada || 'TODAS';
+  var empresas = window.empresasCache || [];
+  var usuario = (window.usuarioLogado && window.usuarioLogado.email) || '';
+  var textos = [];
+  for(var i=0;i<files.length;i++){ textos.push(await files[i].text()); }
+  var parsed = notasDeXMLs(textos, empresaId, empresas);
+  if(parsed.erros.length) alert('Erros em ' + parsed.erros.length + ' XML(s): ' + parsed.erros.map(function(e){ return e.erro; }).join(' | '));
+  if(!parsed.notas.length){ alert('Nenhuma nota válida'); return; }
+  var res = await chamarBackend('importarNotasXml', { notas: parsed.notas, usuarioLogado: usuario, empresaId: empresaId });
+  alert('Importadas: ' + (res.importadas || 0) + ' | Duplicadas: ' + (res.duplicadas || 0) + ' | Erros: ' + (res.erros || 0));
+  if(window.carregarDashboard) window.carregarDashboard();
+  return res;
 }
 
-if(typeof google === 'undefined'){
-  window.google = { script: { run: {} } };
-  var _metodos = ['listarEmpresas','listarUsuarios','listarFornecedores','listarNotasEntrada','listarNotasSaida','carregarDashboard','carregarApuracao','listarCompetencias','verificarSaude','salvarEmpresa','salvarUsuario','salvarFornecedor','salvarNotaEntrada','salvarNotaSaida','excluirEmpresa','excluirUsuario','excluirFornecedor','excluirNotaEntrada','excluirNotaSaida','buscarCNPJReceita','buscarCEP','importarNotasXml','importarFornecedoresXml'];
-  _metodos.forEach(function(nome){
-    window.google.script.run[nome] = function(){
-      var args = Array.prototype.slice.call(arguments);
-      var self = window.google.script.run;
-      var ok = self._ok, fail = self._fail; self._ok = null; self._fail = null;
-      var params = args.length === 1 ? args[0] : args;
-      if(nome === 'carregarDashboard' || nome === 'carregarApuracao'){ params = {empresaId: args[0], competencia: args[1]}; }
-      chamarBackend(nome, params).then(function(res){ if(ok) ok(res); }).catch(function(e){ if(fail) fail(e); });
-    };
+// ===== EMPRESAS / FORNECEDORES / NOTAS / DASHBOARD =====
+function salvarEmpresa(){
+  var dados = {
+    id: getVal('f-id'), cnpj: getVal('f-cnpj'), nome: getVal('f-razao'), fantasia: getVal('f-fantasia'),
+    tipo: getVal('f-tipo'), responsavel: getVal('f-responsavel'), cep: getVal('f-cep'),
+    endereco: getVal('f-endereco'), numero: getVal('f-numero'), municipio: getVal('f-municipio'),
+    uf: getVal('f-uf'), regime: getVal('f-regime'), status: getVal('f-status'), logo: getVal('f-logo')
+  };
+  return chamarBackend('salvarEmpresa', dados).then(function(r){ alert(r.msg || 'Salvo'); return r; });
+}
+function salvarFornecedor(){
+  var dados = {
+    id: getVal('f-id'), cnpj: getVal('f-cnpj'), razao: getVal('f-razao'), fantasia: getVal('f-fantasia'),
+    cep: getVal('f-cep'), endereco: getVal('f-endereco'), numero: getVal('f-numero'),
+    municipio: getVal('f-municipio'), uf: getVal('f-uf'), score: getVal('f-score'), travado: getVal('f-travado'), status: getVal('f-status')
+  };
+  return chamarBackend('salvarFornecedor', dados).then(function(r){ alert(r.msg || 'Salvo'); return r; });
+}
+function carregarDashboard(){
+  var comp = getVal('f-competencia') || getVal('competencia') || '12/2026';
+  var emp = window.empresaSelecionada || 'TODAS';
+  return chamarBackend('getDashboard', { competencia: comp, empresaId: emp }).then(function(res){
+    window.dashboardCache = res;
+    return res;
   });
-  window.google.script.run.withSuccessHandler = function(cb){ window.google.script.run._ok = cb; return window.google.script.run; };
-  window.google.script.run.withFailureHandler = function(cb){ window.google.script.run._fail = cb; return window.google.script.run; };
 }
-function sair(){
-  USUARIO_LOGADO = null;
-  USUARIO_LOGADO_EMAIL = '';
-  try{ localStorage.removeItem('ges_token'); sessionStorage.clear(); }catch(e){}
-  var dd = getEl('user-dropdown');
-  if(dd) dd.classList.add('hidden');
-  var app = getEl('app-conteudo');
-  if(app) app.classList.add('hidden');
-  var tl = getEl('tela-login');
-  if(tl) tl.classList.remove('hidden');
-  setVal('login-senha','');
-  var em = getEl('login-email');
-  if(em) em.focus();
+function carregarApuracao(){
+  var comp = getVal('f-competencia') || '12/2026';
+  var emp = window.empresaSelecionada || 'TODAS';
+  return chamarBackend('getApuracao', { competencia: comp, empresaId: emp });
 }
-function abrirMeuPerfil(){ var dd=getEl('user-dropdown'); if(dd) dd.classList.add('hidden'); mostrarTela('usuarios'); }
-function toggleGrupoMenu(grupo,btn){ var el=getEl('submenu-'+grupo); if(el) el.classList.toggle('aberto'); if(btn) btn.classList.toggle('aberto'); }
-document.addEventListener('click',function(e){ var btn=getEl('user-top-btn'); var dd=getEl('user-dropdown'); if(btn&&btn.contains(e.target)){ if(dd) dd.classList.toggle('hidden'); return; } if(dd&&!dd.contains(e.target)) dd.classList.add('hidden'); if(!e.target.closest('.menu-acao-dropdown')&&e.target.textContent!=='⋮') fecharMenusAcao(); });
-document.addEventListener('DOMContentLoaded',function(){ document.querySelectorAll('.menu-btn').forEach(function(b){ b.addEventListener('click',function(){ mostrarTela(b.getAttribute('data-tela')); }); }); corrigirAlinhamentoCabecalhos(); });
-function mostrarTela(nome){ document.querySelectorAll('.tela').forEach(function(s){ s.classList.add('hidden'); }); document.querySelectorAll('.menu-btn').forEach(function(b){ b.classList.remove('active'); }); var tela=getEl('tela-'+nome); if(tela) tela.classList.remove('hidden'); var btn=document.querySelector('.menu-btn[data-tela="'+nome+'"]'); if(btn) btn.classList.add('active'); corrigirAlinhamentoCabecalhos(); if(nome==='dashboard') carregarDashboard(); if(nome==='apuracao') carregarApuracao(); if(nome==='notas-entrada') listarNotasEntrada(); if(nome==='notas-saida') listarNotasSaida(); if(nome==='fornecedores') listarFornecedoresGrid(); if(nome==='empresa') listarEmpresas(); if(nome==='usuarios') listarUsuarios(); if(nome==='saude') verificarSaude(); }
-function onTrocarEmpresaGlobal(){ var sel=getEl('filtro-empresa'); var txt='Todas as Empresas'; if(sel && sel.selectedIndex>=0) txt=sel.options[sel.selectedIndex].text; var re=getEl('resumo-empresa'); if(re) re.innerText=txt; var ae=getEl('apuracao-empresa'); if(ae) ae.innerText=txt; carregarCompetencias(); carregarDashboard(); carregarApuracao(); listarNotasEntrada(); listarNotasSaida(); }
-function carregarTudo(){ try{ listarEmpresas(); }catch(e){} try{ carregarCompetencias(); }catch(e){} try{ carregarDashboard(); }catch(e){} try{ carregarApuracao(); }catch(e){} try{ listarNotasEntrada(); }catch(e){} try{ listarNotasSaida(); }catch(e){} try{ listarFornecedoresGrid(); }catch(e){} try{ listarUsuarios(); }catch(e){} }
-function onBusca(inputId,btnId,fn){ var v=getVal(inputId); var b=getEl(btnId); if(b) b.classList.toggle('hidden',!v); if(fn) fn(); }
-function limparBusca(inputId,btnId,fn){ setVal(inputId,''); var b=getEl(btnId); if(b) b.classList.add('hidden'); if(fn) fn(); }
-function getFiltroTexto(id){ var el=getEl(id); return el?el.value.trim().toLowerCase():''; }
-function ordenarPor(chave,campo){ var dir=(ordenacaoAtual[chave+'_'+campo]==='asc')?'desc':'asc'; ordenacaoAtual[chave+'_'+campo]=dir; var lista=dadosCache[chave]||[]; lista.sort(function(a,b){ var va=a[campo],vb=b[campo]; if(typeof va==='number'&&typeof vb==='number') return dir==='asc'?va-vb:vb-va; va=String(va||'').toLowerCase(); vb=String(vb||'').toLowerCase(); if(va<vb) return dir==='asc'?-1:1; if(va>vb) return dir==='asc'?1:-1; return 0; }); if(chave==='notasEntrada') renderNotasEntrada(lista); if(chave==='notasSaida') renderNotasSaida(lista); if(chave==='fornecedores') renderFornecedores(lista); if(chave==='empresas') renderEmpresas(lista); if(chave==='usuarios') renderUsuarios(lista); if(chave==='apuracao') renderApuracaoHist(lista); }
-function imprimirTela(titulo){ window.print(); }
-function exportarCsv(tipo){ var listas={'notas-entrada':dadosCache.notasEntrada,'notas-saida':dadosCache.notasSaida,'fornecedores':dadosCache.fornecedores,'empresas':dadosCache.empresas,'usuarios':dadosCache.usuarios,'apuracao':dadosCache.apuracao}; var lista=listas[tipo]||[]; if(!lista.length){ alert('Nada para exportar.'); return; } var chaves=Object.keys(lista[0]); var csv=chaves.join(';')+'\n'+lista.map(function(r){ return chaves.map(function(k){ return '"'+String(r[k]==null?'':r[k]).replace(/"/g,'""')+'"'; }).join(';'); }).join('\n'); var blob=new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8;'}); var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=tipo+'.csv'; a.click(); }
-function carregarDashboard(){ var empSel=getVal('filtro-empresa')||'TODAS'; var comp=getCompetenciaAtual(); google.script.run.withSuccessHandler(function(d){ var el; el=getEl('c-debitos'); if(el) el.innerText=fmtValor(d.debitos||0); el=getEl('c-creditos'); if(el) el.innerText=fmtValor(d.creditos||0); el=getEl('c-travado'); if(el) el.innerText=fmtValor(d.travado||0); el=getEl('c-saldo'); if(el) el.innerText=fmtValor(d.saldo||0); el=getEl('resumo-comp'); if(el) el.innerText=comp||d.competencia||''; el=getEl('resumo'); if(el) el.innerText='Débitos '+fmtValor(d.debitos||0)+' | Créditos '+fmtValor(d.creditos||0)+' | Saldo '+fmtValor(d.saldo||0); corrigirAlinhamentoCabecalhos(); }).carregarDashboard(empSel,comp); }
-function carregarApuracao(){ var empSel=getVal('filtro-empresa')||'TODAS'; var comp=getCompetenciaAtual(); google.script.run.withSuccessHandler(function(d){ var el; el=getEl('ap-debitos'); if(el) el.innerText=fmtValor(d.debitos||0); el=getEl('ap-creditos'); if(el) el.innerText=fmtValor(d.creditos||0); el=getEl('ap-travado'); if(el) el.innerText=fmtValor(d.travado||0); el=getEl('ap-saldo'); if(el) el.innerText=fmtValor(d.saldo||0); el=getEl('ap-vencimento'); if(el) el.innerText=d.vencimento||'-'; el=getEl('ap-qtd-e'); if(el) el.innerText=d.qtdE||0; el=getEl('ap-qtd-s'); if(el) el.innerText=d.qtdS||0; el=getEl('apuracao-comp'); if(el) el.innerText=comp||d.competencia||''; dadosCache.apuracao=d.historico||[]; renderApuracaoHist(dadosCache.apuracao); corrigirAlinhamentoCabecalhos(); }).carregarApuracao(empSel,comp); }
-function renderApuracaoHist(lista){ var tbody=getEl('grid-apuracao'); if(!tbody) return; if(!lista.length){ tbody.innerHTML='<tr><td colspan="7">Nenhum registro.</td></tr>'; return; } var html=''; lista.forEach(function(r){ html+='<tr><td style="text-align:left">'+esc(fmtCompetenciaFront(r.competencia||''))+'</td><td style="text-align:right">'+fmtValor(r.debitos)+'</td><td style="text-align:right">'+fmtValor(r.creditos)+'</td><td style="text-align:right">'+fmtValor(r.travado)+'</td><td style="text-align:right">'+fmtValor(r.saldo)+'</td><td style="text-align:left">'+esc(r.vencimento||'-')+'</td><td style="text-align:left">'+esc(r.status||'')+'</td></tr>'; }); tbody.innerHTML=html; corrigirAlinhamentoCabecalhos(); }
-function verificarSaude(){ google.script.run.withSuccessHandler(function(lista){ var el=getEl('saude-result'); if(el) el.innerHTML=lista.map(function(r){ return '<p>'+esc(r.aba)+': '+(r.existe?'OK':'FALTA')+' - '+r.linhas+' registro(s)</p>'; }).join(''); }).verificarSaude(); }
-function splitMunicipioUf(texto){ var s=String(texto||'').trim(); if(!s) return {municipio:'',uf:''}; var p=s.split('/'); if(p.length>=2) return {municipio:p[0].trim(),uf:p[1].trim()}; var p2=s.split('-'); if(p2.length>=2) return {municipio:p2[0].trim(),uf:p2[1].trim()}; return {municipio:s,uf:''}; }
-function listarEmpresas(){ google.script.run.withSuccessHandler(function(lista){ dadosCache.empresas=lista||[]; var filtro=getFiltroTexto('pesquisa-empresa'); var filtrada=lista.filter(function(e){ if(!filtro) return true; return (String(e.nome||'').toLowerCase().indexOf(filtro)>-1||String(e.cnpj||'').indexOf(filtro)>-1); }); renderEmpresas(filtrada); var sel=getEl('filtro-empresa'); if(sel){ var atual=sel.value; sel.innerHTML='<option value="TODAS">Todas as Empresas</option>'; lista.forEach(function(e){ sel.innerHTML+='<option value="'+esc(e.id)+'">'+esc(e.nome)+' - '+fmtCNPJ(e.cnpj)+'</option>'; }); if(atual) sel.value=atual; } var neSel=getEl('ne-empresa'); if(neSel){ neSel.innerHTML=''; lista.forEach(function(e){ neSel.innerHTML+='<option value="'+esc(e.id)+'">'+esc(e.nome)+'</option>'; }); } var nsSel=getEl('ns-empresa'); if(nsSel){ nsSel.innerHTML=''; lista.forEach(function(e){ nsSel.innerHTML+='<option value="'+esc(e.id)+'">'+esc(e.nome)+'</option>'; }); } }).listarEmpresas(); }
-function renderEmpresas(lista){ var tbody=getEl('grid-empresas'); if(!tbody) return; var tot=getEl('total-empresas'); if(tot) tot.innerText=lista.length+' de '+dadosCache.empresas.length+' registro(s)'; if(!lista.length){ tbody.innerHTML='<tr><td colspan="6">Nenhum registro.</td></tr>'; return; } var html=''; lista.forEach(function(e){ html+='<tr><td style="text-align:left">'+fmtCNPJ(e.cnpj)+'</td><td style="text-align:left">'+esc(e.nome||'')+'</td><td style="text-align:left">'+esc(e.tipo||'')+'</td><td style="text-align:left">'+esc(e.responsavel||'')+'</td><td style="text-align:left">'+esc(e.status||'')+'</td><td style="text-align:center">'+acaoHtml('e',e.id)+'</td></tr>'; }); tbody.innerHTML=html; corrigirAlinhamentoCabecalhos(); }
-function aoEscolherLogoEmpresa(event){ var file=event.target.files[0]; if(!file) return; var reader=new FileReader(); reader.onload=function(e){ var img=new Image(); img.onload=function(){ var maxW=200; var w=img.width, h=img.height; if(w>maxW){ h=Math.round(h*maxW/w); w=maxW; } var canvas=document.createElement('canvas'); canvas.width=w; canvas.height=h; var ctx=canvas.getContext('2d'); ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,w,h); ctx.drawImage(img,0,0,w,h); var comprimido=canvas.toDataURL('image/jpeg',0.7); var prev=getEl('f-logo-preview'); if(prev){ prev.src=comprimido; prev.classList.remove('hidden'); } var ini=getEl('f-logo-inicial'); if(ini) ini.classList.add('hidden'); }; img.src=e.target.result; }; reader.readAsDataURL(file); }
-function removerLogoEmpresa(){ var prev=getEl('f-logo-preview'); if(prev){ prev.src=''; prev.classList.add('hidden'); } var ini=getEl('f-logo-inicial'); if(ini) ini.classList.remove('hidden'); var inp=getEl('f-logo-input'); if(inp) inp.value=''; }
-function novoEmpresaFilial(){ var t=getEl('titulo-form-empresa'); if(t) t.innerText='Nova Empresa / Filial'; setVal('f-cnpj',''); setVal('f-razao',''); setVal('f-fantasia',''); setVal('f-municipio',''); setVal('fil-responsavel',''); setVal('f-cep',''); setVal('f-endereco',''); setVal('f-numero',''); setVal('f-uf',''); var ft=getEl('f-tipo'); if(ft) ft.value='MATRIZ'; var fr=getEl('f-regime'); if(fr) fr.value='Lucro Real'; var fs=getEl('f-situacao'); if(fs) fs.innerText=''; var me=getEl('msg-empresa'); if(me) me.innerText=''; removerLogoEmpresa(); var m=getEl('modal-empresa'); if(m){ m.dataset.id=''; m.classList.remove('hidden'); } }
-function fecharFormEmpresa(){ var m=getEl('modal-empresa'); if(m) m.classList.add('hidden'); }
-function toggleResponsavel(){ var tipo=getVal('f-tipo'); var cr=getEl('campo-responsavel'); if(cr) cr.classList.toggle('hidden',tipo!=='FILIAL'); }
-function editarEmpresa(id){ var e=dadosCache.empresas.find(function(x){ return String(x.id)===String(id); }); if(!e) return; novoEmpresaFilial(); var t=getEl('titulo-form-empresa'); if(t) t.innerText='Editar Empresa / Filial'; var m=getEl('modal-empresa'); if(m) m.dataset.id=e.id; setVal('f-cnpj',fmtCNPJ(e.cnpj)); setVal('f-razao',e.razao||e.nome||''); setVal('f-fantasia',e.fantasia||''); setVal('f-municipio',(e.municipio||'')+(e.uf?' / '+e.uf:'')); setVal('f-cep',e.cep||''); setVal('f-endereco',e.endereco||''); setVal('f-numero',e.numero||''); setVal('f-uf',e.uf||''); setVal('f-tipo',e.tipo||'MATRIZ'); setVal('f-regime',e.regime||'Lucro Real'); setVal('fil-responsavel',e.responsavel||''); if(e.logo){ var prev=getEl('f-logo-preview'); if(prev){ prev.src=e.logo; prev.classList.remove('hidden'); } var ini=getEl('f-logo-inicial'); if(ini) ini.classList.add('hidden'); } else { removerLogoEmpresa(); } toggleResponsavel(); }
-function salvarEmpresaFront(){ var m=getEl('modal-empresa'); var id=m?m.dataset.id||'':''; var mu=splitMunicipioUf(getVal('f-municipio')); var logoEl=getEl('f-logo-preview'); var logoVal=(logoEl&&!logoEl.classList.contains('hidden'))?logoEl.src:''; if(logoVal && logoVal.length>48000){ var me0=getEl('msg-empresa'); if(me0) me0.innerText='Logotipo muito grande. Escolha uma imagem menor.'; return; } var dados={id:id,cnpj:getVal('f-cnpj'),razao:getVal('f-razao'),nome:getVal('f-razao'),fantasia:getVal('f-fantasia'),cep:getVal('f-cep'),endereco:getVal('f-endereco'),numero:getVal('f-numero'),municipio:mu.municipio||getVal('f-municipio'),uf:mu.uf||getVal('f-uf'),tipo:getVal('f-tipo'),responsavel:getVal('fil-responsavel'),regime:getVal('f-regime'),status:'ATIVO',logo:logoVal,usuarioLogado:getUsuarioLogadoEmail()}; google.script.run.withSuccessHandler(function(res){ var me=getEl('msg-empresa'); if(me) me.innerText=res.msg||'Salvo.'; if(!res||!res.ok) return; setTimeout(function(){ fecharFormEmpresa(); listarEmpresas(); },600); }).withFailureHandler(function(err){ var me2=getEl('msg-empresa'); if(me2) me2.innerText='Erro ao salvar: '+(err&&err.message?err.message:err); }).salvarEmpresa(dados); }
-function buscarCNPJ(){ var cnpj=getVal('f-cnpj'); if(!cnpj) return; var fs=getEl('f-situacao'); if(fs) fs.innerText='Buscando...'; google.script.run.withSuccessHandler(function(res){ if(!res.ok){ if(fs) fs.innerText=res.msg||'Não encontrado.'; return; } setVal('f-razao',res.razao||''); setVal('f-fantasia',res.fantasia||''); setVal('f-cep',res.cep||''); setVal('f-endereco',res.endereco||''); setVal('f-numero',res.numero||''); setVal('f-municipio',(res.municipio||'')+(res.uf?' / '+res.uf:'')); setVal('f-uf',res.uf||''); if(fs) fs.innerText='Encontrado na Receita.'; }).buscarCNPJReceita(cnpj); }
-function buscarCEPEmpesa(){ var cep=getVal('f-cep'); if(!cep) return; google.script.run.withSuccessHandler(function(res){ if(!res.ok){ var el=getEl('f-cep-msg'); if(el) el.innerText=res.msg||'CEP não encontrado.'; return; } setVal('f-endereco',res.endereco||''); setVal('f-municipio',res.municipio||''); setVal('f-uf',res.uf||''); var el2=getEl('f-cep-msg'); if(el2) el2.innerText='CEP encontrado.'; }).buscarCEP(cep); }
-function listarUsuarios(){ google.script.run.withSuccessHandler(function(lista){ dadosCache.usuarios=lista||[]; var filtro=getFiltroTexto('pesquisa-usuario'); var filtrada=lista.filter(function(u){ if(!filtro) return true; return (String(u.nome||'').toLowerCase().indexOf(filtro)>-1||String(u.email||'').toLowerCase().indexOf(filtro)>-1); }); renderUsuarios(filtrada); }).listarUsuarios(); }
-function renderUsuarios(lista){ var tbody=getEl('grid-usuarios'); if(!tbody) return; var tot=getEl('total-usuarios'); if(tot) tot.innerText=lista.length+' de '+dadosCache.usuarios.length+' registro(s)'; if(!lista.length){ tbody.innerHTML='<tr><td colspan="6">Nenhum registro.</td></tr>'; return; } var html=''; lista.forEach(function(u){ var foto=''; if(u.foto) foto='<img src="'+esc(u.foto)+'" style="width:36px;height:36px;border-radius:50%;object-fit:cover">'; else foto='<div class="avatar-inicial" style="width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700">'+esc((u.nome||'U').charAt(0).toUpperCase())+'</div>'; html+='<tr><td style="text-align:left">'+foto+'</td><td style="text-align:left">'+esc(u.nome||'')+'</td><td style="text-align:left">'+esc(u.email||'')+'</td><td style="text-align:left">'+esc(u.perfil||'')+'</td><td style="text-align:left">'+esc(u.ativo||'')+'</td><td style="text-align:center">'+acaoHtml('u',u.id)+'</td></tr>'; }); tbody.innerHTML=html; corrigirAlinhamentoCabecalhos(); }
-function novoUsuario(){ var t=getEl('titulo-form-usuario'); if(t) t.innerText='Novo Usuário'; setVal('u-email',''); setVal('u-nome',''); setVal('u-senha',''); setVal('u-cep',''); setVal('u-endereco',''); setVal('u-numero',''); setVal('u-municipio',''); setVal('u-uf',''); var p=getEl('u-perfil'); if(p) p.value='LEITURA'; var me=getEl('msg-usuario'); if(me) me.innerText=''; var m=getEl('modal-usuario'); if(m){ m.dataset.id=''; m.classList.remove('hidden'); } var prev=getEl('u-foto-preview'); if(prev){ prev.src=''; prev.classList.add('hidden'); } var ini=getEl('u-foto-inicial'); if(ini) ini.classList.remove('hidden'); }
-function fecharFormUsuario(){ var m=getEl('modal-usuario'); if(m) m.classList.add('hidden'); }
-function editarUsuario(id){ var u=dadosCache.usuarios.find(function(x){ return String(x.id)===String(id); }); if(!u) return; novoUsuario(); var t=getEl('titulo-form-usuario'); if(t) t.innerText='Editar Usuário'; var m=getEl('modal-usuario'); if(m) m.dataset.id=u.id; setVal('u-email',u.email||''); setVal('u-nome',u.nome||''); var p=getEl('u-perfil'); if(p) p.value=u.perfil||'LEITURA'; setVal('u-cep',u.cep||''); setVal('u-endereco',u.endereco||''); setVal('u-numero',u.numero||''); setVal('u-municipio',u.municipio||''); setVal('u-uf',u.uf||''); if(u.foto){ var prev=getEl('u-foto-preview'); if(prev){ prev.src=u.foto; prev.classList.remove('hidden'); } var ini=getEl('u-foto-inicial'); if(ini) ini.classList.add('hidden'); } }
-function salvarUsuario(){ var m=getEl('modal-usuario'); var id=m?m.dataset.id||'':''; var fotoEl=getEl('u-foto-preview'); var dados={id:id,email:getVal('u-email'),nome:getVal('u-nome'),perfil:getVal('u-perfil'),senha:getVal('u-senha'),cep:getVal('u-cep'),endereco:getVal('u-endereco'),numero:getVal('u-numero'),municipio:getVal('u-municipio'),uf:getVal('u-uf'),foto:(fotoEl&&!fotoEl.classList.contains('hidden'))?fotoEl.src:'',ativo:'ATIVO',usuarioLogado:getUsuarioLogadoEmail()}; google.script.run.withSuccessHandler(function(res){ var me=getEl('msg-usuario'); if(me) me.innerText=res.msg||'Salvo.'; setTimeout(function(){ fecharFormUsuario(); listarUsuarios(); },600); }).salvarUsuario(dados); }
-function aoEscolherFoto(event){ var file=event.target.files[0]; if(!file) return; var reader=new FileReader(); reader.onload=function(e){ var img=getEl('u-foto-preview'); if(img){ img.src=e.target.result; img.classList.remove('hidden'); } var ini=getEl('u-foto-inicial'); if(ini) ini.classList.add('hidden'); }; reader.readAsDataURL(file); }
-function removerFoto(){ var prev=getEl('u-foto-preview'); if(prev){ prev.src=''; prev.classList.add('hidden'); } var ini=getEl('u-foto-inicial'); if(ini) ini.classList.remove('hidden'); var inp=getEl('u-foto-input'); if(inp) inp.value=''; }
-function buscarCEPUsuario(){ var cep=getVal('u-cep'); if(!cep) return; google.script.run.withSuccessHandler(function(res){ if(!res.ok){ var el=getEl('u-cep-msg'); if(el) el.innerText=res.msg||'CEP não encontrado.'; return; } setVal('u-endereco',res.endereco||''); setVal('u-municipio',res.municipio||''); setVal('u-uf',res.uf||''); var el2=getEl('u-cep-msg'); if(el2) el2.innerText='CEP encontrado.'; }).buscarCEP(cep); }
-function listarFornecedoresGrid(){ google.script.run.withSuccessHandler(function(lista){ dadosCache.fornecedores=lista||[]; var filtro=getFiltroTexto('pesquisa-fornecedor'); var filtrada=lista.filter(function(f){ if(!filtro) return true; return (String(f.razao||'').toLowerCase().indexOf(filtro)>-1||String(f.cnpj||'').indexOf(filtro)>-1); }); renderFornecedores(filtrada); var dashEl=getEl('lista-fornecedores'); if(dashEl) dashEl.innerHTML=lista.slice(0,5).map(function(f){ return '<p><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:'+scoreCor(f.score)+';margin-right:6px"></span>'+esc(f.razao||'')+' - '+fmtCNPJ(f.cnpj)+'</p>'; }).join(''); var td=getEl('total-dashboard-fornecedores'); if(td) td.innerText=lista.length+' de '+lista.length+' registro(s)'; }).listarFornecedores(); }
-function renderFornecedores(lista){ var tbody=getEl('grid-fornecedores'); if(!tbody) return; var tot=getEl('total-fornecedores'); if(tot) tot.innerText=lista.length+' de '+dadosCache.fornecedores.length+' registro(s)'; if(!lista.length){ tbody.innerHTML='<tr><td colspan="6">Nenhum registro.</td></tr>'; return; } var html=''; lista.forEach(function(f){ html+='<tr><td style="text-align:left">'+fmtCNPJ(f.cnpj)+'</td><td style="text-align:left">'+esc(f.razao||'')+'</td><td style="text-align:center"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:'+scoreCor(f.score)+'"></span></td><td style="text-align:right">'+fmtValor(f.travado)+'</td><td style="text-align:left">'+esc(f.status||'')+'</td><td style="text-align:center">'+acaoHtml('f',f.id)+'</td></tr>'; }); tbody.innerHTML=html; corrigirAlinhamentoCabecalhos(); }
-function novoFornecedor(){ var t=getEl('titulo-form-fornecedor'); if(t) t.innerText='Novo Fornecedor'; setVal('for-cnpj',''); setVal('for-razao',''); setVal('for-fantasia',''); setVal('for-cep',''); setVal('for-endereco',''); setVal('for-numero',''); setVal('for-municipio',''); setVal('for-uf',''); setVal('for-travado',''); var s=getEl('for-score'); if(s) s.value='VERDE'; var st=getEl('for-status'); if(st) st.value='ATIVO'; var fs=getEl('for-situacao'); if(fs) fs.innerText=''; var me=getEl('msg-fornecedor'); if(me) me.innerText=''; var m=getEl('modal-fornecedor'); if(m){ m.dataset.id=''; m.classList.remove('hidden'); } }
-function fecharFormFornecedor(){ var m=getEl('modal-fornecedor'); if(m) m.classList.add('hidden'); }
-function editarFornecedor(id){ var f=dadosCache.fornecedores.find(function(x){ return String(x.id)===String(id); }); if(!f) return; novoFornecedor(); var t=getEl('titulo-form-fornecedor'); if(t) t.innerText='Editar Fornecedor'; var m=getEl('modal-fornecedor'); if(m) m.dataset.id=f.id; setVal('for-cnpj',fmtCNPJ(f.cnpj)); setVal('for-razao',f.razao||''); setVal('for-fantasia',f.fantasia||''); setVal('for-cep',f.cep||''); setVal('for-endereco',f.endereco||''); setVal('for-numero',f.numero||''); setVal('for-municipio',(f.municipio||'')+(f.uf?' / '+f.uf:'')); setVal('for-uf',f.uf||''); var s=getEl('for-score'); if(s) s.value=f.score||'VERDE'; setVal('for-travado',f.travado||0); var st=getEl('for-status'); if(st) st.value=f.status||'ATIVO'; }
-function salvarFornecedorFront(){ var m=getEl('modal-fornecedor'); var id=m?m.dataset.id||'':''; var mu=splitMunicipioUf(getVal('for-municipio')); var dados={id:id,cnpj:getVal('for-cnpj'),razao:getVal('for-razao'),fantasia:getVal('for-fantasia'),cep:getVal('for-cep'),endereco:getVal('for-endereco'),numero:getVal('for-numero'),municipio:mu.municipio||getVal('for-municipio'),uf:mu.uf||getVal('for-uf'),score:getVal('for-score'),travado:Number(getVal('for-travado')||0),status:getVal('for-status'),usuarioLogado:getUsuarioLogadoEmail()}; google.script.run.withSuccessHandler(function(res){ var me=getEl('msg-fornecedor'); if(me) me.innerText=res.msg||'Salvo.'; setTimeout(function(){ fecharFormFornecedor(); listarFornecedoresGrid(); },600); }).salvarFornecedor(dados); }
-function buscarCNPJFornecedor(){ var cnpj=getVal('for-cnpj'); if(!cnpj) return; var fs=getEl('for-situacao'); if(fs) fs.innerText='Buscando...'; google.script.run.withSuccessHandler(function(res){ if(!res.ok){ if(fs) fs.innerText=res.msg||'Não encontrado.'; return; } setVal('for-razao',res.razao||''); setVal('for-fantasia',res.fantasia||''); setVal('for-cep',res.cep||''); setVal('for-endereco',res.endereco||''); setVal('for-numero',res.numero||''); setVal('for-municipio',(res.municipio||'')+(res.uf?' / '+res.uf:'')); setVal('for-uf',res.uf||''); if(fs) fs.innerText='Encontrado na Receita.'; }).buscarCNPJReceita(cnpj); }
-function buscarCEPFornecedor(){ var cep=getVal('for-cep'); if(!cep) return; google.script.run.withSuccessHandler(function(res){ if(!res.ok){ var el=getEl('for-cep-msg'); if(el) el.innerText=res.msg||'CEP não encontrado.'; return; } setVal('for-endereco',res.endereco||''); setVal('for-municipio',res.municipio||''); setVal('for-uf',res.uf||''); var el2=getEl('for-cep-msg'); if(el2) el2.innerText='CEP encontrado.'; }).buscarCEP(cep); }
-function calcularCbsEntrada(){ var v=Number(getVal('ne-valor')||0); var b=Number(getVal('ne-base')||v); var a=Number(getVal('ne-aliquota')||0); setVal('ne-cbs',(b*a/100).toFixed(2)); }
-function calcularCbsSaida(){ var v=Number(getVal('ns-valor')||0); var b=Number(getVal('ns-base')||v); var a=Number(getVal('ns-aliquota')||0); setVal('ns-cbs',(b*a/100).toFixed(2)); }
-function novoNotaEntrada(){ var t=getEl('titulo-nota-entrada'); if(t) t.innerText='Nova Nota Entrada'; ['ne-data','ne-competencia','ne-cnpj','ne-fornecedor','ne-chave','ne-numero','ne-valor','ne-base','ne-cbs'].forEach(function(id){ setVal(id,''); }); setVal('ne-aliquota',0); var me=getEl('msg-nota-entrada'); if(me) me.innerText=''; var m=getEl('modal-nota-entrada'); if(m){ m.dataset.id=''; m.classList.remove('hidden'); } }
-function fecharNotaEntrada(){ var m=getEl('modal-nota-entrada'); if(m) m.classList.add('hidden'); }
-function novoNotaSaida(){ var t=getEl('titulo-nota-saida'); if(t) t.innerText='Nova Nota Saída'; ['ns-data','ns-competencia','ns-cliente','ns-cnpj','ns-chave','ns-numero','ns-valor','ns-base','ns-cbs'].forEach(function(id){ setVal(id,''); }); setVal('ns-aliquota',0); var me=getEl('msg-nota-saida'); if(me) me.innerText=''; var m=getEl('modal-nota-saida'); if(m){ m.dataset.id=''; m.classList.remove('hidden'); } }
-function fecharNotaSaida(){ var m=getEl('modal-nota-saida'); if(m) m.classList.add('hidden'); }
-function salvarNotaEntradaFront(){ var m=getEl('modal-nota-entrada'); var empSel=getVal('ne-empresa')||getVal('filtro-empresa')||'TODAS'; var dados={id:m?m.dataset.id||'':'',empresaId:empSel,data:getVal('ne-data'),competencia:getVal('ne-competencia'),fornecedorCnpj:getVal('ne-cnpj'),fornecedorNome:getVal('ne-fornecedor'),cnpjEmitente:getVal('ne-cnpj'),chave:getVal('ne-chave'),numeroNf:getVal('ne-numero'),valorTotal:Number(getVal('ne-valor')||0),baseCbs:Number(getVal('ne-base')||0),aliquota:Number(getVal('ne-aliquota')||0),valorCbs:Number(getVal('ne-cbs')||0),travado:0,status:'ATIVO',usuarioLogado:getUsuarioLogadoEmail()}; if(!dados.baseCbs) dados.baseCbs=dados.valorTotal; dados.cnpjDestinatario=''; if(!dados.cnpjDestinatario){ var emp=dadosCache.empresas.find(function(e){ return String(e.id)===String(empSel); }); if(emp) dados.cnpjDestinatario=emp.cnpj||''; } google.script.run.withSuccessHandler(function(res){ var me=getEl('msg-nota-entrada'); if(me) me.innerText=res.msg||'Salvo.'; setTimeout(function(){ fecharNotaEntrada(); listarNotasEntrada(); carregarCompetencias(); },600); }).salvarNotaEntrada(dados); }
-function salvarNotaSaidaFront(){ var m=getEl('modal-nota-saida'); var empSel=getVal('ns-empresa')||getVal('filtro-empresa')||'TODAS'; var emp=dadosCache.empresas.find(function(e){ return String(e.id)===String(empSel); }); var dados={id:m?m.dataset.id||'':'',empresaId:empSel,data:getVal('ns-data'),competencia:getVal('ns-competencia'),cliente:getVal('ns-cliente'),cnpjDestinatario:getVal('ns-cnpj'),cnpjEmitente:emp?emp.cnpj:'',chave:getVal('ns-chave'),numeroNf:getVal('ns-numero'),valorTotal:Number(getVal('ns-valor')||0),baseCbs:Number(getVal('ns-base')||0),aliquota:Number(getVal('ns-aliquota')||0),valorCbs:Number(getVal('ns-cbs')||0),travado:0,status:'ATIVO',usuarioLogado:getUsuarioLogadoEmail()}; if(!dados.baseCbs) dados.baseCbs=dados.valorTotal; google.script.run.withSuccessHandler(function(res){ var me=getEl('msg-nota-saida'); if(me) me.innerText=res.msg||'Salvo.'; setTimeout(function(){ fecharNotaSaida(); listarNotasSaida(); carregarCompetencias(); },600); }).salvarNotaSaida(dados); }
-function listarNotasEntrada(){ var empSel=getVal('filtro-empresa')||'TODAS'; google.script.run.withSuccessHandler(function(lista){ dadosCache.notasEntrada=lista||[]; var filtro=getFiltroTexto('pesquisa-nota-entrada'); var filtrada=lista.filter(function(n){ if(!filtro) return true; return (String(n.fornecedorNome||'').toLowerCase().indexOf(filtro)>-1||String(n.numeroNf||'').indexOf(filtro)>-1||String(n.chave||'').indexOf(filtro)>-1); }); renderNotasEntrada(filtrada); }).listarNotasEntrada(empSel); }
-function renderNotasEntrada(lista){ var tbody=getEl('grid-notas-entrada'); if(!tbody) return; var tot=getEl('total-notas-entrada'); if(tot) tot.innerText=lista.length+' de '+dadosCache.notasEntrada.length+' registro(s)'; if(!lista.length){ tbody.innerHTML='<tr><td colspan="7">Nenhum registro.</td></tr>'; return; } var html=''; lista.forEach(function(n){ var forn=esc(n.fornecedorNome||''); if(n.fornecedorNome&&String(n.fornecedorNome).replace(/\D/g,'')!==String(n.fornecedorCnpj||'').replace(/\D/g,'')) forn+='<br><small>'+fmtCNPJ(n.fornecedorCnpj||'')+'</small>'; html+='<tr><td style="text-align:left">'+esc(n.data||'')+'</td><td style="text-align:left">'+esc(fmtCompetenciaFront(n.competencia||''))+'</td><td style="text-align:left">'+forn+'</td><td style="text-align:left">'+esc(n.numeroNf||'')+'</td><td style="text-align:right">'+fmtValor(n.valorTotal)+'</td><td style="text-align:right">'+fmtValor(n.valorCbs)+'</td><td style="text-align:center">'+acaoHtml('ne',n.id)+'</td></tr>'; }); tbody.innerHTML=html; corrigirAlinhamentoCabecalhos(); }
-function listarNotasSaida(){ var empSel=getVal('filtro-empresa')||'TODAS'; google.script.run.withSuccessHandler(function(lista){ dadosCache.notasSaida=lista||[]; var filtro=getFiltroTexto('pesquisa-nota-saida'); var filtrada=lista.filter(function(n){ if(!filtro) return true; return (String(n.cliente||'').toLowerCase().indexOf(filtro)>-1||String(n.numeroNf||'').indexOf(filtro)>-1||String(n.chave||'').indexOf(filtro)>-1); }); renderNotasSaida(filtrada); }).listarNotasSaida(empSel); }
-function renderNotasSaida(lista){ var tbody=getEl('grid-notas-saida'); if(!tbody) return; var tot=getEl('total-notas-saida'); if(tot) tot.innerText=lista.length+' de '+dadosCache.notasSaida.length+' registro(s)'; if(!lista.length){ tbody.innerHTML='<tr><td colspan="7">Nenhum registro.</td></tr>'; return; } var html=''; lista.forEach(function(n){ var cli=esc(n.cliente||''); if(n.cliente&&String(n.cliente).replace(/\D/g,'')!==String(n.cnpjDestinatario||'').replace(/\D/g,'')) cli+='<br><small>'+fmtCNPJ(n.cnpjDestinatario||'')+'</small>'; html+='<tr><td style="text-align:left">'+esc(n.data||'')+'</td><td style="text-align:left">'+esc(fmtCompetenciaFront(n.competencia||''))+'</td><td style="text-align:left">'+cli+'</td><td style="text-align:left">'+esc(n.numeroNf||'')+'</td><td style="text-align:right">'+fmtValor(n.valorTotal)+'</td><td style="text-align:right">'+fmtValor(n.valorCbs)+'</td><td style="text-align:center">'+acaoHtml('ns',n.id)+'</td></tr>'; }); tbody.innerHTML=html; corrigirAlinhamentoCabecalhos(); }
-function parseXmlNota(textoXml,nomeArquivo,tipo){ try{ var parser=new DOMParser(); var doc=parser.parseFromString(textoXml,'text/xml'); if(doc.getElementsByTagName('parsererror').length) return {erro:'XML invalido: '+nomeArquivo}; function tag(nome){ var el=doc.getElementsByTagName(nome)[0]; return el?el.textContent.trim():''; } function tagDe(el,nome){ if(!el) return ''; var e=el.getElementsByTagName(nome)[0]; return e?e.textContent.trim():''; } function numDe(el,nome){ var v=tagDe(el,nome); var n=parseFloat(v); return isNaN(n)?0:n; } var infNFe=doc.getElementsByTagName('infNFe')[0]; var chave=infNFe?infNFe.getAttribute('Id'):''; chave=chave?chave.replace('NFe',''):''; var numero=tag('nNF'); var dhEmi=tag('dhEmi')||tag('dEmi'); var data='',competencia=''; if(dhEmi){ var d=new Date(dhEmi); if(!isNaN(d.getTime())){ data=d.toISOString().slice(0,10); competencia=String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear(); } else { data=dhEmi; competencia=dhEmi.substring(5,7)+'/'+dhEmi.substring(0,4); } } var emitEl=doc.getElementsByTagName('emit')[0]; var destEl=doc.getElementsByTagName('dest')[0]; var cnpjEmit=tagDe(emitEl,'CNPJ')||tagDe(emitEl,'CPF'); var nomeEmit=tagDe(emitEl,'xNome'); var fantEmit=tagDe(emitEl,'xFant'); var cnpjDest=tagDe(destEl,'CNPJ')||tagDe(destEl,'CPF'); var nomeDest=tagDe(destEl,'xNome'); var enderEmit=emitEl?emitEl.getElementsByTagName('enderEmit')[0]:null; var fornCep=tagDe(enderEmit,'CEP'); var fornEnd=tagDe(enderEmit,'xLgr'); var fornNum=tagDe(enderEmit,'nro'); var fornMun=tagDe(enderEmit,'xMun'); var fornUf=tagDe(enderEmit,'UF'); var totalEl=doc.getElementsByTagName('ICMSTot')[0]; var valorTotal=totalEl?parseFloat(tagDe(totalEl,'vNF')||0):0; var baseCbsTotal=0, valorCbsTotal=0, encontrouCbs=false; var detList=doc.getElementsByTagName('det'); for(var i=0;i<detList.length;i++){ var det=detList[i]; var impostoEl=det.getElementsByTagName('imposto')[0]; if(!impostoEl) continue; var cbsEl=impostoEl.getElementsByTagName('CBS')[0]; if(!cbsEl) cbsEl=impostoEl.getElementsByTagName('IBSCBS')[0]; if(!cbsEl) continue; var gCbs=cbsEl.getElementsByTagName('gCBS')[0]; if(!gCbs) gCbs=cbsEl; var vBC=numDe(gCbs,'vBC'); var vCBS=numDe(gCbs,'vCBS'); if(vBC>0||vCBS>0){ encontrouCbs=true; baseCbsTotal+=vBC; valorCbsTotal+=vCBS; } } if(!encontrouCbs){ var gCbsList=doc.getElementsByTagName('gCBS'); for(var j=0;j<gCbsList.length;j++){ var vBC2=numDe(gCbsList[j],'vBC'); var vCBS2=numDe(gCbsList[j],'vCBS'); if(vBC2>0||vCBS2>0){ encontrouCbs=true; baseCbsTotal+=vBC2; valorCbsTotal+=vCBS2; } } } if(!encontrouCbs){ var totCbsEl=doc.getElementsByTagName('ICMSTot')[0]; if(totCbsEl){ var vCBSTot=numDe(totCbsEl,'vCBS'); if(vCBSTot>0){ encontrouCbs=true; valorCbsTotal=vCBSTot; baseCbsTotal=valorTotal; } } } var baseCbs=encontrouCbs?baseCbsTotal:valorTotal; var valorCbs=encontrouCbs?valorCbsTotal:0; var aliquota=(baseCbs>0&&encontrouCbs)?(valorCbs/baseCbs*100):0; aliquota=Math.round(aliquota*10000)/10000; var base={tipo:tipo,chave:chave,numeroNf:numero,data:data,competencia:competencia,valorTotal:valorTotal,baseCbs:baseCbs,aliquota:aliquota,valorCbs:valorCbs,cnpjEmitente:cnpjEmit,cnpjDestinatario:cnpjDest,cbsAusente:!encontrouCbs}; if(tipo==='ENTRADA'){ base.fornecedorCnpj=cnpjEmit; base.fornecedorNome=nomeEmit; base.travado=0; base.status='ATIVO'; base.fornecedor={cnpj:cnpjEmit,razao:nomeEmit,fantasia:fantEmit||'',cep:fornCep||'',endereco:fornEnd||'',numero:fornNum||'',municipio:fornMun||'',uf:fornUf||'',score:'VERDE',travado:0,status:'ATIVO'}; } else { base.cliente=nomeDest; base.status='ATIVO'; base.empresa={cnpj:cnpjEmit,razao:nomeEmit,fantasia:fantEmit||'',cep:fornCep||'',endereco:fornEnd||'',numero:fornNum||'',municipio:fornMun||'',uf:fornUf||''}; } return base; }catch(e){ return {erro:'Erro ao ler '+nomeArquivo+': '+e.message}; } }
-function abrirModalImportacao(){ var m=getEl('modal-importacao'); if(m){ m.classList.remove('hidden'); m.style.display='flex'; } var b=getEl('btn-fechar-importacao'); if(b) b.classList.add('hidden'); var res=getEl('importacao-resultado'); if(res) res.innerHTML=''; var det=getEl('importacao-detalhe'); if(det) det.innerText=''; }
-function fecharModalImportacao(){ var m=getEl('modal-importacao'); if(m){ m.classList.add('hidden'); m.style.display='none'; } }
-function mostrarErroImportacao(msg){ var st=getEl('importacao-status'); if(st) st.innerText='Erro na importação'; var det=getEl('importacao-detalhe'); if(det) det.innerText=msg; var res=getEl('importacao-resultado'); if(res) res.innerHTML='<p style="color:red">'+esc(msg)+'</p>'; var bf=getEl('btn-fechar-importacao'); if(bf) bf.classList.remove('hidden'); }
-function atualizarProgresso(atual,total,msg){ var barra=getEl('importacao-barra'); var cont=getEl('importacao-contador'); var pct=(total?Math.round(atual/total*100):0); if(pct>100) pct=100; if(pct<0) pct=0; if(barra){ barra.style.width=pct+'%'; barra.style.transition='width 0.3s ease'; } if(cont) cont.innerText=atual+' de '+total; var det=getEl('importacao-detalhe'); if(det && msg) det.innerText=msg; }
-function enviarNotasEmLotes(notas,tipo,empSel,erros){ var lotes=[]; for(var i=0;i<notas.length;i+=10) lotes.push(notas.slice(i,i+10)); var idx=0, imp=0, dup=0, err=erros.length, fn=0, fj=0, en=0, ej=0; var totalNotas=notas.length; function progressoImportacao(){ var pct=50 + Math.round((idx/lotes.length)*50); var barra=getEl('importacao-barra'); if(barra){ barra.style.width=pct+'%'; } var cont=getEl('importacao-contador'); if(cont) cont.innerText=Math.min((idx*10),totalNotas)+' de '+totalNotas; var det=getEl('importacao-detalhe'); if(det) det.innerText='Importando lote '+(idx+1)+' de '+lotes.length+'...'; var st=getEl('importacao-status'); if(st) st.innerText='Importando '+totalNotas+' nota(s)...'; } function prox(){ if(idx>=lotes.length){ var barraF=getEl('importacao-barra'); if(barraF) barraF.style.width='100%'; var contF=getEl('importacao-contador'); if(contF) contF.innerText=totalNotas+' de '+totalNotas; var st=getEl('importacao-status'); if(st) st.innerText='Importação concluída! Importadas: '+imp; var res=getEl('importacao-resultado'); if(res){ var htmlResumo='<p>Notas importadas: '+imp+'</p><p>Notas já existiam (chave duplicada): '+dup+'</p><p>Erros: '+err+'</p>'; if(tipo==='SAIDA'){ htmlResumo+='<p>Empresas novas: '+en+'</p><p>Empresas já cadastradas: '+ej+'</p>'; } if(tipo==='ENTRADA'){ htmlResumo+='<p>Fornecedores novos: '+fn+'</p><p>Fornecedores já cadastrados: '+fj+'</p>'; } res.innerHTML=htmlResumo; } var bf=getEl('btn-fechar-importacao'); if(bf) bf.classList.remove('hidden'); carregarTudo(); return; } progressoImportacao(); google.script.run.withSuccessHandler(function(r){ imp+=r.importadas||0; dup+=r.duplicadas||0; err+=r.erros||0; fn+=r.fornecedoresNovos||0; fj+=r.fornecedoresJaExistiam||0; en+=r.empresasNovas||0; ej+=r.empresasJaExistiam||0; idx++; prox(); }).withFailureHandler(function(e){ mostrarErroImportacao('Erro no servidor (Code.gs) ao salvar lote '+(idx+1)+': '+(e&&e.message?e.message:e)); }).importarNotasXml({notas:lotes[idx],empresaId:empSel,usuarioLogado:getUsuarioLogadoEmail()}); } prox(); }
-function importarXmls(event,tipo){ var input=event.target; var filesOriginais=input?input.files:null; if(!filesOriginais||!filesOriginais.length){ abrirModalImportacao(); var st0=getEl('importacao-status'); if(st0) st0.innerText='Nenhum arquivo selecionado.'; var bf0=getEl('btn-fechar-importacao'); if(bf0) bf0.classList.remove('hidden'); return; } var arquivos=Array.from(filesOriginais); var TOTAL=arquivos.length; abrirModalImportacao(); var st=getEl('importacao-status'); var det=getEl('importacao-detalhe'); var cont=getEl('importacao-contador'); var barra0=getEl('importacao-barra'); if(barra0) barra0.style.width='0%'; if(st) st.innerText='Lendo '+TOTAL+' XML(s) de '+tipo+'...'; if(det) det.innerText='Aguarde, lendo arquivo 1 de '+TOTAL; if(cont) cont.innerText='0 de '+TOTAL; var empSel=getVal('filtro-empresa')||'TODAS'; var notas=[], erros=[], lidas=0; arquivos.forEach(function(file){ var reader=new FileReader(); reader.onerror=function(){ erros.push('Erro ao ler '+file.name); lidas++; if(det) det.innerText='Lendo arquivo '+lidas+' de '+TOTAL+' | Válidas: '+notas.length; if(cont) cont.innerText=lidas+' de '+TOTAL; var pctL=Math.round((lidas/TOTAL)*50); var b=getEl('importacao-barra'); if(b) b.style.width=pctL+'%'; if(lidas===TOTAL) finalizar(); }; reader.onload=function(e){ try{ var p=parseXmlNota(e.target.result,file.name,tipo); if(p&&p.erro) erros.push(p.erro); else if(p) notas.push(p); else erros.push('Retorno vazio em '+file.name); }catch(err){ erros.push('Erro em '+file.name+': '+err.message); } lidas++; if(det) det.innerText='Lendo arquivo '+lidas+' de '+TOTAL+' | Válidas: '+notas.length+' | Erros: '+erros.length; if(cont) cont.innerText=lidas+' de '+TOTAL; var pctL2=Math.round((lidas/TOTAL)*50); var b2=getEl('importacao-barra'); if(b2) b2.style.width=pctL2+'%'; if(lidas===TOTAL) finalizar(); }; reader.readAsText(file); }); function finalizar(){ if(input) input.value=''; if(!notas.length){ if(st) st.innerText='Nenhuma nota válida.'; if(det) det.innerText='Erros: '+(erros.join(' | ')||'Arquivo vazio ou não é XML de NF-e'); var bf=getEl('btn-fechar-importacao'); if(bf) bf.classList.remove('hidden'); return; } var vistas={}, semDup=[]; notas.forEach(function(n){ if(!n.chave||vistas[n.chave]){} else { vistas[n.chave]=true; semDup.push(n); } }); if(st) st.innerText='Importando '+semDup.length+' nota(s)... Chave duplicada será ignorada.'; var b3=getEl('importacao-barra'); if(b3) b3.style.width='50%'; enviarNotasEmLotes(semDup,tipo,empSel,erros); } }
-function importarXml(event,tipo){ importarXmls(event,tipo); }
-function importarFornecedoresXml(event){ var files=event.target?event.target.files:null; if(!files||!files.length) return; var forn=[], lidas=0; var arquivos=Array.from(files); var TOTAL=arquivos.length; abrirModalImportacao(); var st=getEl('importacao-status'); if(st) st.innerText='Lendo XMLs de fornecedores...'; arquivos.forEach(function(file){ var reader=new FileReader(); reader.onload=function(e){ var p=parseXmlNota(e.target.result,file.name,'ENTRADA'); if(p&&!p.erro&&p.fornecedor) forn.push(p.fornecedor); lidas++; if(lidas===TOTAL){ google.script.run.withSuccessHandler(function(res){ if(st) st.innerText='Concluído'; var resEl=getEl('importacao-resultado'); if(resEl) resEl.innerHTML='<p>Fornecedores novos: '+(res.novos||0)+'</p><p>Já existiam: '+(res.jaExistiam||0)+'</p>'; var bf=getEl('btn-fechar-importacao'); if(bf) bf.classList.remove('hidden'); listarFornecedoresGrid(); }).withFailureHandler(function(e){ mostrarErroImportacao('Erro no servidor: '+(e&&e.message?e.message:e)); }).importarFornecedoresXml({fornecedores:forn,usuarioLogado:getUsuarioLogadoEmail()}); } }; reader.readAsText(file); }); if(event.target) event.target.value=''; }
-function imprimirApuracao(){ var empSel=getVal('filtro-empresa')||'TODAS'; var comp=getCompetenciaAtual(); var emp=(dadosCache.empresas||[]).find(function(e){ return String(e.id)===String(empSel); }); var nomeEmp=emp?(emp.nome||''):'Todas as Empresas'; var cnpjEmp=emp?fmtCNPJ(emp.cnpj||''):''; var logoUrl=emp?(emp.logo||''):''; var logoHtml=logoUrl?'<img src="'+logoUrl+'" style="height:60px;max-width:200px;object-fit:contain;margin-right:16px">':''; var dDeb=getEl('ap-debitos')?getEl('ap-debitos').innerText:'0,00'; var dCre=getEl('ap-creditos')?getEl('ap-creditos').innerText:'0,00'; var dTrav=getEl('ap-travado')?getEl('ap-travado').innerText:'0,00'; var dSaldo=getEl('ap-saldo')?getEl('ap-saldo').innerText:'0,00'; var dVenc=getEl('ap-vencimento')?getEl('ap-vencimento').innerText:'-'; var dQtdE=getEl('ap-qtd-e')?getEl('ap-qtd-e').innerText:'0'; var dQtdS=getEl('ap-qtd-s')?getEl('ap-qtd-s').innerText:'0'; var hist=dadosCache.apuracao||[]; var linhasHist=hist.map(function(r){ return '<tr><td style="text-align:left">'+esc(fmtCompetenciaFront(r.competencia||''))+'</td><td style="text-align:right">'+fmtValor(r.debitos)+'</td><td style="text-align:right">'+fmtValor(r.creditos)+'</td><td style="text-align:right">'+fmtValor(r.travado)+'</td><td style="text-align:right">'+fmtValor(r.saldo)+'</td><td style="text-align:left">'+esc(r.vencimento||'-')+'</td><td style="text-align:left">'+esc(r.status||'')+'</td></tr>'; }).join(''); if(!linhasHist) linhasHist='<tr><td colspan="7" style="text-align:center">Nenhum registro.</td></tr>'; var html='<html><head><title>Apuração CBS - '+comp+'</title><style>body{font-family:Arial,sans-serif;padding:30px 30px 60px;color:#111} .top{border-bottom:2px solid #1e3a5f;padding-bottom:15px;margin-bottom:20px;display:flex;align-items:center} h1{font-size:20px;margin:0} h2{font-size:16px;margin:20px 0 10px} .box{border:1px solid #ddd;border-radius:8px;padding:16px;margin-bottom:20px} table{width:100%;border-collapse:collapse} th,td{border-bottom:1px solid #ddd;padding:10px 8px;font-size:14px} th{background:#f3f4f6;text-align:left} .assinatura{margin-top:40px;display:flex;justify-content:space-between;font-size:13px} .linha{border-top:1px solid #333;width:220px;text-align:center;padding-top:5px} .rodape{position:fixed;bottom:0;left:0;right:0;padding:12px 30px;font-size:11px;color:#666;border-top:1px solid #ddd;background:#fff} @media print{body{padding:10px 10px 50px} .rodape{position:fixed;bottom:0;left:0;right:0;padding:10px}}</style></head><body>'+'<div class="top">'+logoHtml+'<div><h1>Gestão de Apuração Assistida - Apuração CBS</h1><p style="margin:5px 0 0">'+esc(nomeEmp)+' - '+esc(cnpjEmp)+'</p></div></div>'+'<div class="box"><h2>Competência '+esc(comp)+' - '+esc(nomeEmp)+' - '+esc(cnpjEmp)+'</h2><p>Débitos: <b>'+dDeb+'</b> | Créditos: <b>'+dCre+'</b> | Travado: <b>'+dTrav+'</b> | Saldo: <b>'+dSaldo+'</b></p><p>Vencimento: '+dVenc+' | Entradas: '+dQtdE+' | Saídas: '+dQtdS+'</p></div>'+'<h2>Histórico</h2><table><thead><tr><th>COMP.</th><th style="text-align:right">DÉBITOS</th><th style="text-align:right">CRÉDITOS</th><th style="text-align:right">TRAVADO</th><th style="text-align:right">SALDO</th><th>VENC.</th><th>STATUS</th></tr></thead><tbody>'+linhasHist+'</tbody></table>'+'<div class="assinatura"><div><div class="linha">Responsável</div></div><div><div class="linha">Data: ____/____/________</div></div></div>'+'<div class="rodape">Licenciado para: Cícero Torquato</div>'+'</body></html>'; var win=window.open('', '_blank'); win.document.write(html); win.document.close(); setTimeout(function(){ win.print(); },500); }
+function fazerLogin(){
+  var email = getVal('login-email') || getVal('f-email');
+  var senha = getVal('login-senha') || getVal('f-senha');
+  return chamarBackend('fazerLogin', { email: email, senha: senha });
+}
+
+// Expõe para o index.html
+window.buscarCNPJ = buscarCNPJ;
+window.buscarCEP = buscarCEP;
+window.parseNFeXML = parseNFeXML;
+window.importarXMLs = importarXMLs;
+window.salvarEmpresa = salvarEmpresa;
+window.salvarFornecedor = salvarFornecedor;
+window.carregarDashboard = carregarDashboard;
+window.carregarApuracao = carregarApuracao;
+window.fazerLogin = fazerLogin;
+window.chamarBackend = chamarBackend;
