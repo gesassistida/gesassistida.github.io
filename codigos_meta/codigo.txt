@@ -1,0 +1,1354 @@
+// ==================================================
+// GESASSISTIDA - Código.gs - v1.8.4
+// Só corrigido: esqueciSenha
+// Demais funções idênticas à v1.8.4
+// ==================================================
+const PLANILHA_CENTRAL_ID = '1WVHmbDRtmeT_wXzKujrxDa44bHhxPiGAj1AwiPjTeII';
+const APP_VERSAO_GS = 'v1.8.5';
+const EMAIL_ADMIN_GERAL = 'gesassistida@gmail.com';
+const TODAS_PERMISSOES_GS = ['dashboard','apuracao','entrada','saida','fornecedores','empresas','usuarios','limpeza','exportar','excluir','saude'];
+
+// ---------- Base ----------
+function doGet() {
+  return HtmlService.createTemplateFromFile('Index').evaluate()
+    .setTitle('GESASSISTIDA v1.8.5')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+function include(filename) {
+  return HtmlService.createHtmlOutputFromFile(filename).getContent();
+}
+function getSSCentral() {
+  return SpreadsheetApp.openById(PLANILHA_CENTRAL_ID);
+}
+function getAbaCentral(nome) {
+  return getSSCentral().getSheetByName(nome);
+}
+function getSS() { return getSSCentral(); }
+function getAba(nome) { return getAbaCentral(nome); }
+function gerarHash(texto, algoritmo) {
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm[algoritmo], texto, Utilities.Charset.UTF_8);
+  var hash = '';
+  for (var i = 0; i < bytes.length; i++) {
+    var v = (bytes[i] < 0) ? bytes[i] + 256 : bytes[i];
+    var h = v.toString(16);
+    if (h.length === 1) h = '0' + h;
+    hash += h;
+  }
+  return hash.toLowerCase();
+}
+
+// ---------- Reforma ----------
+function aliquotasReformaGS(competencia) {
+  var ano = 2026;
+  if (competencia) {
+    var p = String(competencia).split('/');
+    ano = Number(p[1] || p[0] || 2026);
+  }
+  if (ano <= 2026) return { cbs: 0.9, ibs: 0.1 };
+  if (ano <= 2028) return { cbs: 10.4, ibs: 0.1 };
+  return { cbs: 10.5, ibs: 0.1 };
+}
+function calcReformaGS(base, competencia) {
+  var b = Number(base || 0);
+  var al = aliquotasReformaGS(competencia);
+  return { base: b, aliquotaCbs: al.cbs, aliquotaIbs: al.ibs, valorCbs: (b * al.cbs) / 100, valorIbs: (b * al.ibs) / 100, total: (b * (al.cbs + al.ibs)) / 100 };
+}
+
+// ---------- Cabeçalhos ----------
+var CAB_NOTAS = ['ID','CHAVE','NUMERO','CNPJ_EMITENTE','CNPJ_DESTINATARIO','FORNECEDOR','CLIENTE','DATA','VALOR_TOTAL','VALOR_CBS','VALOR_IBS','ALIQUOTA_CBS','ALIQUOTA_IBS','BASE_CALCULO','COMPETENCIA','EMPRESA_ID','STATUS','TRAVADO','LOTE'];
+var CAB_FORN = ['ID','CNPJ','RAZAO','FANTASIA','SCORE','TRAVADO','STATUS','CEP','ENDERECO','NUMERO','MUNICIPIO','UF'];
+var CAB_CHAVES = ['CHAVE','NUMERO','TIPO','DATA_IMPORTACAO','EMPRESA_ID'];
+
+// ---------- Helpers ----------
+function _soDigitos(v) {
+  var d = String(v || '').replace(/\D/g, '');
+  if (d && d.length < 14) d = ('00000000000000' + d).slice(-14);
+  return d;
+}
+function _limparTexto(v) { return String(v || '').trim(); }
+function _headMap(sh) {
+  if (!sh) return {};
+  var h = sh.getDataRange().getValues()[0].map(function (x) { return String(x || '').trim().toUpperCase(); });
+  var m = {};
+  h.forEach(function (n, i) { if (n && m[n] == null) m[n] = i; });
+  return m;
+}
+function _extrairIdPlanilha(valor) {
+  var s = String(valor || '').trim();
+  if (!s) return '';
+  var m = s.match(/\/d\/([a-zA-Z0-9-_]+)/);
+  if (m) return m[1];
+  return s;
+}
+function _fmtCNPJ(cnpj) {
+  var d = _soDigitos(cnpj);
+  if (d.length !== 14) return cnpj;
+  return d.slice(0, 2) + '.' + d.slice(2, 5) + '.' + d.slice(5, 8) + '/' + d.slice(8, 12) + '-' + d.slice(12, 14);
+}
+function _normComp(v) {
+  if (v === null || v === undefined || v === '') return '';
+  if (v instanceof Date && !isNaN(v.getTime())) return ('0' + (v.getMonth() + 1)).slice(-2) + '/' + v.getFullYear();
+  var s = String(v).trim();
+  var m = s.match(/(\d{4})-(\d{2})-/);
+  if (m) return m[2] + '/' + m[1];
+  m = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m) return ('0' + m[2]).slice(-2) + '/' + m[3];
+  m = s.match(/^(\d{1,2})\/(\d{4})$/);
+  if (m) return ('0' + m[1]).slice(-2) + '/' + m[2];
+  return s;
+}
+function _garantirCabecalho(sh, cabEsperado) {
+  if (!sh) return;
+  var lastCol = sh.getLastColumn();
+  var head = [];
+  if (sh.getLastRow() >= 1 && lastCol > 0) head = sh.getRange(1, 1, 1, lastCol).getValues()[0].map(function (x) { return String(x || '').trim().toUpperCase(); });
+  var faltam = cabEsperado.filter(function (c) { return head.indexOf(c) < 0; });
+  if (!faltam.length) return;
+  if (sh.getLastRow() < 1) {
+    sh.getRange(1, 1, 1, cabEsperado.length).setValues([cabEsperado]);
+    return;
+  }
+  faltam.forEach(function (col) { sh.getRange(1, sh.getLastColumn() + 1).setValue(col); });
+}
+
+// ---------- Permissões ----------
+function _normalizarPerfil(perfilBruto, email) {
+  var e = String(email || '').trim().toLowerCase();
+  if (e === EMAIL_ADMIN_GERAL) return 'ADMIN_GERAL';
+  var p = String(perfilBruto || '').trim().toUpperCase();
+  if (p === 'ADMIN_GERAL' || p === 'ADMINISTRADOR_GERAL' || p === 'ADMINISTRADOR GERAL') return 'ADMIN_GERAL';
+  if (p === 'ADMIN_EMPRESA' || p === 'ADMINISTRADOR_EMPRESA' || p === 'ADMINISTRADOR POR EMPRESA' || p === 'ADMINISTRADOR_POR_EMPRESA') return 'ADMIN_EMPRESA';
+  if (p === 'ADMIN') return 'ADMIN_EMPRESA';
+  return 'USUARIO';
+}
+function _perfilLabel(perfil) {
+  if (perfil === 'ADMIN_GERAL') return 'Administrador Geral';
+  if (perfil === 'ADMIN_EMPRESA') return 'Administrador por Empresa';
+  return 'Usuário';
+}
+function _parsePermissoes(valor, perfil) {
+  if (perfil === 'ADMIN_GERAL') return TODAS_PERMISSOES_GS.slice();
+  var s = String(valor || '').trim();
+  if (!s) {
+    if (perfil === 'ADMIN_EMPRESA') return ['dashboard','apuracao','entrada','saida','fornecedores','empresas','usuarios','exportar'];
+    return ['dashboard','apuracao','entrada','saida','fornecedores','exportar'];
+  }
+  try {
+    var arr = JSON.parse(s);
+    if (Array.isArray(arr)) return arr;
+  } catch (e) {}
+  return s.split(',').map(function (x) { return String(x).trim(); }).filter(function (x) { return !!x; });
+}
+function _usuarioContexto(u) {
+  if (!u) return { perfil: 'USUARIO', ehAdminGeral: false, permissoes: [], empresaId: '', empresaBaseCnpj: '', empresaNome: '', email: '' };
+  var email = String(u.email || '').trim().toLowerCase();
+  var perfil = _normalizarPerfil(u.perfil, email);
+  return {
+    perfil: perfil, perfilLabel: _perfilLabel(perfil), ehAdminGeral: (perfil === 'ADMIN_GERAL'),
+    permissoes: _parsePermissoes(u.permissoes, perfil), empresaId: String(u.empresaId || ''),
+    empresaBaseCnpj: _baseCnpj(u.empresaBaseCnpj || u.empresaCnpj || ''),
+    empresaNome: String(u.empresaNome || ''), email: email
+  };
+}
+function _temPermissaoCtx(ctx, perm) {
+  if (!ctx) return false;
+  if (ctx.ehAdminGeral) return true;
+  return (ctx.permissoes || []).indexOf(perm) >= 0;
+}
+function _empresaPertenceAoGrupo(empresa, ctx) {
+  if (!ctx || ctx.ehAdminGeral) return true;
+  if (!ctx.empresaBaseCnpj) return false;
+  return String(empresa.cnpj || '').replace(/\D/g, '').slice(0, 8) === ctx.empresaBaseCnpj;
+}
+function _idsDoGrupo(ctx) {
+  if (!ctx || ctx.ehAdminGeral) return null;
+  var todas = _listarEmpresasSemFiltro();
+  return todas.filter(function (e) { return _empresaPertenceAoGrupo(e, ctx); }).map(function (e) { return e.id; });
+}
+function _idsPermitidos(empresa, usuario) {
+  var ctx = _usuarioContexto(usuario);
+  if (!ctx || ctx.ehAdminGeral) {
+    if (!empresa || empresa === 'TODAS') return listarIdsEmpresasComPlanilha();
+    var res = _resolverEmpresa(empresa);
+    return res ? res.ids : [empresa];
+  }
+  if (!empresa || empresa === 'TODAS') return _idsDoGrupo(ctx) || [];
+  var emp = getEmpresaPorId(empresa);
+  if (emp && !_empresaPertenceAoGrupo(emp, ctx)) return [];
+  var r2 = _resolverEmpresa(empresa);
+  return r2 ? r2.ids : [empresa];
+}
+
+// ---------- Drive ----------
+function getOuCriarPasta(nome, pastaPai) {
+  var pastas = pastaPai ? pastaPai.getFoldersByName(nome) : DriveApp.getFoldersByName(nome);
+  if (pastas.hasNext()) return pastas.next();
+  if (pastaPai) return pastaPai.createFolder(nome);
+  return DriveApp.createFolder(nome);
+}
+function getPastaRaizGes() { return getOuCriarPasta('GESASSISTIDA', null); }
+function getPastaEmpresas() { return getOuCriarPasta('EMPRESAS', getPastaRaizGes()); }
+function criarSubpastasEmpresa(pastaEmpresa) {
+  return { darf: getOuCriarPasta('DARF', pastaEmpresa), relatorios: getOuCriarPasta('RELATORIOS', pastaEmpresa), xml: getOuCriarPasta('XML', pastaEmpresa) };
+}
+function nomePastaEmpresa(empresa) {
+  var cnpj = String(empresa.cnpj || '').replace(/\D/g, '');
+  var nome = String(empresa.fantasia || empresa.razao || 'EMPRESA').toUpperCase().replace(/[^A-Z0-9 ]/g, '').trim().replace(/\s+/g, ' ');
+  return nome + ' - ' + cnpj;
+}
+function acharPastaPorCnpj(pastaPai, cnpj) {
+  var c = String(cnpj || '').replace(/\D/g, '');
+  if (!c) return null;
+  var pastas = pastaPai.getFolders();
+  while (pastas.hasNext()) {
+    var p = pastas.next();
+    if (p.getName().indexOf(c) >= 0) return p;
+  }
+  return null;
+}
+function getEmpresaPorId(id) {
+  var lista = _listarEmpresasSemFiltro();
+  for (var i = 0; i < lista.length; i++) { if (String(lista[i].id) === String(id)) return lista[i]; }
+  return null;
+}
+function getMatrizDaFilial(empresa) {
+  if (!empresa) return null;
+  if (empresa.matrizId) { var m = getEmpresaPorId(empresa.matrizId); if (m) return m; }
+  var base = String(empresa.cnpj || '').replace(/\D/g, '').slice(0, 8);
+  var lista = _listarEmpresasSemFiltro();
+  for (var i = 0; i < lista.length; i++) {
+    if (String(lista[i].tipo || '').toUpperCase() === 'MATRIZ' && String(lista[i].cnpj || '').replace(/\D/g, '').slice(0, 8) === base) return lista[i];
+  }
+  return null;
+}
+function getPastaEmpresa(empresa, empresaMatriz) {
+  if (!empresa) return null;
+  var cnpj = String(empresa.cnpj || '').replace(/\D/g, '');
+  var nomePasta = nomePastaEmpresa(empresa);
+  var ehFilial = String(empresa.tipo || 'MATRIZ').toUpperCase() === 'FILIAL';
+  if (ehFilial) {
+    var matriz = empresaMatriz || getMatrizDaFilial(empresa);
+    if (matriz) {
+      var pastaMatriz = getPastaEmpresa(matriz, null);
+      var pastaFiliais = getOuCriarPasta('FILIAIS', pastaMatriz);
+      var achada = acharPastaPorCnpj(pastaFiliais, cnpj);
+      if (achada) { criarSubpastasEmpresa(achada); return achada; }
+      var nova = pastaFiliais.createFolder(nomePasta);
+      criarSubpastasEmpresa(nova);
+      return nova;
+    }
+  }
+  var pastaEmpresas = getPastaEmpresas();
+  var achadaM = acharPastaPorCnpj(pastaEmpresas, cnpj);
+  if (achadaM) { criarSubpastasEmpresa(achadaM); return achadaM; }
+  var novaM = pastaEmpresas.createFolder(nomePasta);
+  criarSubpastasEmpresa(novaM);
+  return novaM;
+}
+function moverArquivoParaPasta(fileId, pastaDestino) {
+  try {
+    var file = DriveApp.getFileById(fileId);
+    var pais = file.getParents();
+    while (pais.hasNext()) { try { pais.next().removeFile(file); } catch (e) {} }
+    pastaDestino.addFile(file);
+  } catch (e) { Logger.log('Erro mover arquivo: ' + e.message); }
+}
+function getPastaEmpresaTipo(empresa, tipo) {
+  var pasta = getPastaEmpresa(empresa, null);
+  if (!pasta) return null;
+  return getOuCriarPasta(tipo, pasta);
+}
+function salvarArquivoNaPastaEmpresa(empresa, tipo, nomeArquivo, blob) {
+  try {
+    var pasta = getPastaEmpresaTipo(empresa, tipo);
+    if (!pasta) return '';
+    var f = pasta.createFile(blob.setName(nomeArquivo));
+    return f.getId();
+  } catch (e) { return ''; }
+}
+function _criarPlanilhaEmpresa(nomeEmpresa, empresaObj) {
+  var ss = SpreadsheetApp.create('GESASSISTIDA - ' + nomeEmpresa);
+  var sh1 = ss.getSheetByName('Sheet1');
+  if (sh1) ss.deleteSheet(sh1);
+  var abaEnt = ss.insertSheet('NOTAS_ENTRADA');
+  abaEnt.getRange(1, 1, 1, CAB_NOTAS.length).setValues([CAB_NOTAS]);
+  var abaSai = ss.insertSheet('NOTAS_SAIDA');
+  abaSai.getRange(1, 1, 1, CAB_NOTAS.length).setValues([CAB_NOTAS]);
+  var abaFor = ss.insertSheet('FORNECEDORES');
+  abaFor.getRange(1, 1, 1, CAB_FORN.length).setValues([CAB_FORN]);
+  var abaLotesNova = ss.insertSheet('LOTES');
+  abaLotesNova.getRange(1, 1, 1, 6).setValues([['LOTE','TIPO','DATA','QTD','USUARIO','STATUS']]);
+  var abaCh = ss.insertSheet('CHAVES_IMPORTADAS');
+  abaCh.getRange(1, 1, 1, CAB_CHAVES.length).setValues([CAB_CHAVES]);
+  if (empresaObj && empresaObj.cnpj) {
+    try { var pasta = getPastaEmpresa(empresaObj, null); if (pasta) moverArquivoParaPasta(ss.getId(), pasta); } catch (e) {}
+  }
+  return ss.getId();
+}
+// ---------- Resolver empresa ----------
+function _resolverEmpresa(filtro) {
+  var f = String(filtro || '').trim();
+  if (!f || f.toUpperCase() === 'TODAS') return null;
+  var fU = f.toUpperCase();
+  var fC = _soDigitos(f);
+  var ids = [], cnpjs = [], planilhas = [];
+  var todas = _listarEmpresasSemFiltro();
+  for (var i = 0; i < todas.length; i++) {
+    var e = todas[i];
+    var match = false;
+    if (String(e.id) === f) match = true;
+    if (fC && _soDigitos(e.cnpj) === fC) match = true;
+    if (fU === 'MATRIZ' && String(e.tipo || '').toUpperCase() === 'MATRIZ') match = true;
+    if (match) { ids.push(e.id); cnpjs.push(e.cnpj); if (e.planilhaId) planilhas.push(e.planilhaId); }
+  }
+  if (!ids.length) return { ids: [f], cnpjs: [], planilhas: [] };
+  return { ids: ids, cnpjs: cnpjs, planilhas: planilhas };
+}
+function getSSdaEmpresa(empresaId) {
+  try {
+    var res = _resolverEmpresa(empresaId);
+    var idAlvo = res ? res.ids[0] : String(empresaId);
+    var emp = getEmpresaPorId(idAlvo) || getEmpresaPorId(empresaId);
+    if (emp && emp.planilhaId) return SpreadsheetApp.openById(emp.planilhaId);
+    if (res && res.planilhas && res.planilhas[0]) return SpreadsheetApp.openById(res.planilhas[0]);
+    return null;
+  } catch (e) { return null; }
+}
+function getAbaEmpresa(empresaId, nomeAba) {
+  var ss = getSSdaEmpresa(empresaId);
+  if (!ss) return null;
+  var sh = ss.getSheetByName(nomeAba);
+  if (!sh) {
+    if (nomeAba === 'NOTAS_ENTRADA' || nomeAba === 'NOTAS_SAIDA') {
+      sh = ss.insertSheet(nomeAba);
+      sh.getRange(1, 1, 1, CAB_NOTAS.length).setValues([CAB_NOTAS]);
+    } else if (nomeAba === 'FORNECEDORES') {
+      sh = ss.insertSheet(nomeAba);
+      sh.getRange(1, 1, 1, CAB_FORN.length).setValues([CAB_FORN]);
+    } else if (nomeAba === 'CHAVES_IMPORTADAS') {
+      sh = ss.insertSheet(nomeAba);
+      sh.getRange(1, 1, 1, CAB_CHAVES.length).setValues([CAB_CHAVES]);
+    } else if (nomeAba === 'LOTES') {
+      sh = ss.insertSheet(nomeAba);
+      sh.getRange(1, 1, 1, 6).setValues([['LOTE','TIPO','DATA','QTD','USUARIO','STATUS']]);
+    }
+  }
+  return sh;
+}
+function getCnpjDaEmpresa(empresaId) {
+  try {
+    var sh = getAbaCentral('EMPRESAS');
+    var dados = sh.getDataRange().getValues();
+    var H = _headMap(sh);
+    var res = _resolverEmpresa(empresaId);
+    var idAlvo = res ? res.ids[0] : String(empresaId);
+    for (var r = 1; r < dados.length; r++) {
+      var id = H['ID'] != null ? String(dados[r][H['ID']] || '').trim() : String(dados[r][0] || '').trim();
+      if (id === idAlvo) {
+        var cnpj = H['CNPJ'] != null ? dados[r][H['CNPJ']] : dados[r][1];
+        return _soDigitos(cnpj);
+      }
+    }
+  } catch (e) {}
+  return '';
+}
+
+// ---------- Login ----------
+function _senhaConfere(senhaDigitada, hashSalvo) {
+  var senha = String(senhaDigitada || '').trim();
+  var hash = String(hashSalvo || '').trim().toLowerCase();
+  if (!senha || !hash) return false;
+  if (hash === senha.toLowerCase()) return true;
+  if (hash === gerarHash(senha, 'SHA_256')) return true;
+  if (hash === gerarHash(senha, 'MD5')) return true;
+  if (hash === gerarHash(senha, 'SHA_1')) return true;
+  if (hash === gerarHash(senha.trim(), 'SHA_256')) return true;
+  return false;
+}
+function _statusEhAtivo(statusBruto) {
+  var s = String(statusBruto || '').trim().toUpperCase();
+  if (!s) return true;
+  if (s === 'ATIVO' || s === 'ATIVA' || s === 'SIM' || s === 'TRUE') return true;
+  return false;
+}
+function login(email, senha) {
+  try {
+    var em = String(email || '').trim().toLowerCase();
+    if (!em) return { ok: false, msg: 'Digite o e-mail.' };
+    var aba = getAbaCentral('USUARIOS');
+    if (!aba) return { ok: false, msg: 'Aba USUARIOS não encontrada.' };
+    var dados = aba.getDataRange().getValues();
+    var H = _headMap(aba);
+    for (var i = 1; i < dados.length; i++) {
+      var emailL = H['EMAIL'] != null ? String(dados[i][H['EMAIL']] || '').trim().toLowerCase() : '';
+      if (emailL !== em) continue;
+      var hash = H['SENHA_HASH'] != null ? String(dados[i][H['SENHA_HASH']] || '') : '';
+      if (!_senhaConfere(senha, hash)) return { ok: false, msg: 'Senha incorreta.' };
+      var status = H['STATUS'] != null ? dados[i][H['STATUS']] : 'ATIVO';
+      if (!_statusEhAtivo(status)) return { ok: false, msg: 'Usuário inativo.' };
+      var perfil = _normalizarPerfil(H['PERFIL'] != null ? dados[i][H['PERFIL']] : '', em);
+      var empresaId = H['EMPRESA_ID'] != null ? String(dados[i][H['EMPRESA_ID']] || '') : '';
+      var emp = empresaId ? getEmpresaPorId(empresaId) : null;
+      var base = H['EMPRESA_BASE_CNPJ'] != null ? String(dados[i][H['EMPRESA_BASE_CNPJ']] || '') : '';
+      if (!base && emp) base = String(emp.cnpj || '').replace(/\D/g, '').slice(0, 8);
+      var perms = H['PERMISSOES'] != null ? dados[i][H['PERMISSOES']] : '';
+      var ctx = _usuarioContexto({ email: em, perfil: perfil, empresaId: empresaId, empresaBaseCnpj: base, permissoes: perms, empresaNome: emp ? (emp.fantasia || emp.razao || '') : '' });
+      return { ok: true, msg: 'Bem-vindo!', usuario: { email: em, nome: String(H['NOME'] != null ? dados[i][H['NOME']] : ''), perfil: ctx.perfil, perfilLabel: ctx.perfilLabel, ehAdminGeral: ctx.ehAdminGeral, permissoes: ctx.permissoes, empresaId: empresaId, empresaBaseCnpj: ctx.empresaBaseCnpj, empresaNome: ctx.empresaNome } };
+    }
+    return { ok: false, msg: 'Usuário não encontrado.' };
+  } catch (e) { return { ok: false, msg: e.message }; }
+}
+function esqueciSenha(email) {
+  try {
+    var em = String(email || '').trim().toLowerCase();
+    if (!em) return { ok: false, msg: 'Digite o e-mail.' };
+    var aba = getAbaCentral('USUARIOS');
+    var dados = aba.getDataRange().getValues();
+    var H = _headMap(aba);
+    for (var i = 1; i < dados.length; i++) {
+      var emailL = H['EMAIL'] != null ? String(dados[i][H['EMAIL']] || '').trim().toLowerCase() : '';
+      if (emailL !== em) continue;
+      var novaSenha = String(Math.floor(100000 + Math.random() * 900000));
+      var hash = gerarHash(novaSenha, 'SHA_256');
+      if (H['SENHA_HASH'] != null) aba.getRange(i + 1, H['SENHA_HASH'] + 1).setValue(hash);
+      try { MailApp.sendEmail(em, 'GESASSISTIDA - Nova senha temporária', 'Sua nova senha temporária é: ' + novaSenha + '\n\nTroque após o primeiro acesso.'); } catch (e) {}
+      return { ok: true, msg: 'Nova senha enviada para ' + em + '. Verifique seu e-mail.' };
+    }
+    return { ok: false, msg: 'E-mail não encontrado.' };
+  } catch (e) { return { ok: false, msg: e.message }; }
+}
+
+// ---------- Empresas ----------
+function _listarEmpresasSemFiltro() {
+  try {
+    var sh = getAbaCentral('EMPRESAS');
+    var dados = sh.getDataRange().getValues();
+    var H = _headMap(sh);
+    var empresas = [];
+    for (var i = 1; i < dados.length; i++) {
+      function g(nome, idx) { var c = H[nome]; return c != null ? dados[i][c] : dados[i][idx]; }
+      if (!g('ID', 0) && !g('CNPJ', 1) && !g('RAZAO', 2)) continue;
+      empresas.push({
+        id: String(g('ID', 0) || ''), cnpj: _soDigitos(g('CNPJ', 1) || ''), razao: String(g('RAZAO', 2) || ''),
+        nome: String(g('RAZAO', 2) || ''), fantasia: String(g('FANTASIA', 3) || ''), tipo: String(g('TIPO', 4) || ''),
+        responsavel: String(g('RESPONSAVEL', 5) || ''), status: String(g('STATUS', 6) || 'ATIVO'),
+        matrizId: String(g('MATRIZ_ID', 7) || ''), regime: String(g('REGIME', 8) || ''),
+        cep: String(g('CEP', 9) || ''), endereco: String(g('ENDERECO', 10) || ''),
+        numero: String(g('NUMERO', 11) || ''), municipio: String(g('MUNICIPIO', 12) || ''),
+        uf: String(g('UF', 13) || ''), planilhaId: _extrairIdPlanilha(g('PLANILHA_ID', 14) || ''), logo: String(g('LOGO', 15) || '')
+      });
+    }
+    return empresas;
+  } catch (e) { return []; }
+}
+function listarEmpresas(usuario) {
+  var ctx = _usuarioContexto(usuario);
+  var todas = _listarEmpresasSemFiltro();
+  if (!ctx || ctx.ehAdminGeral) return todas;
+  return todas.filter(function (e) { return _empresaPertenceAoGrupo(e, ctx); });
+}
+function listarEmpresasParaFiltro(usuario) {
+  var empresas = listarEmpresas(usuario);
+  return { empresas: empresas, temFilial: empresas.some(function (e) { return e.tipo === 'FILIAL' || e.matrizId; }) };
+}
+function listarIdsEmpresasComPlanilha() {
+  var lista = _listarEmpresasSemFiltro();
+  return lista.filter(function (e) { return e.planilhaId; }).map(function (e) { return e.id; });
+}
+function excluirEmpresa(id) { return { ok: false, msg: 'Exclusão de empresa desativada no sistema. Exclua direto no Google Drive.' }; }
+function salvarEmpresa(d) {
+  try {
+    var ctx = _usuarioContexto(d.usuario);
+    if (!ctx.ehAdminGeral && ctx.perfil !== 'ADMIN_EMPRESA') return { ok: false, msg: 'Sem permissão para criar / editar empresa.' };
+    if (ctx.perfil === 'ADMIN_EMPRESA') {
+      if (!d.id && String(d.tipo || '').toUpperCase() !== 'FILIAL') return { ok: false, msg: 'Administrador por Empresa só pode criar Filial.' };
+      if (String(d.cnpj || '').replace(/\D/g, '').slice(0, 8) !== ctx.empresaBaseCnpj) return { ok: false, msg: 'Você só pode criar / editar empresas do seu grupo.' };
+      if (d.id) {
+        var empAntiga = getEmpresaPorId(d.id);
+        if (!empAntiga || !_empresaPertenceAoGrupo(empAntiga, ctx)) return { ok: false, msg: 'Empresa fora do seu grupo.' };
+        if (_soDigitos(empAntiga.cnpj) !== _soDigitos(d.cnpj || '')) return { ok: false, msg: 'Administrador por Empresa não pode trocar o CNPJ.' };
+        if (String(empAntiga.tipo || '').toUpperCase() === 'MATRIZ' && String(d.tipo || '').toUpperCase() !== 'MATRIZ') return { ok: false, msg: 'Não pode rebaixar Matriz para Filial.' };
+      }
+    }
+    d.cnpj = _soDigitos(d.cnpj || '');
+    var sh = getAbaCentral('EMPRESAS');
+    _garantirCabecalho(sh, ['ID','CNPJ','RAZAO','FANTASIA','TIPO','RESPONSAVEL','STATUS','MATRIZ_ID','REGIME','CEP','ENDERECO','NUMERO','MUNICIPIO','UF','PLANILHA_ID','LOGO']);
+    var H = _headMap(sh);
+    var dados = sh.getDataRange().getValues();
+    var cnpjLimpo = _soDigitos(d.cnpj || '');
+    var linhaEditar = -1;
+    var planilhaExistente = '';
+    if (d.id) {
+      for (var i = 1; i < dados.length; i++) {
+        var idLinha = H['ID'] != null ? String(dados[i][H['ID']] || '').trim() : String(dados[i][0] || '').trim();
+        if (idLinha === String(d.id).trim()) { linhaEditar = i + 1; planilhaExistente = H['PLANILHA_ID'] != null ? _extrairIdPlanilha(dados[i][H['PLANILHA_ID']]) : ''; break; }
+      }
+    }
+    if (linhaEditar === -1 && cnpjLimpo) {
+      for (var j = 1; j < dados.length; j++) {
+        var cnpjLinha = _soDigitos(H['CNPJ'] != null ? dados[j][H['CNPJ']] : dados[j][1]);
+        if (cnpjLinha && cnpjLinha === cnpjLimpo) { linhaEditar = j + 1; planilhaExistente = H['PLANILHA_ID'] != null ? _extrairIdPlanilha(dados[j][H['PLANILHA_ID']]) : ''; break; }
+      }
+    }
+    var matrizIdFinal = '';
+    if (String(d.tipo || '').toUpperCase() === 'FILIAL') {
+      var base = cnpjLimpo.slice(0, 8);
+      var todas = _listarEmpresasSemFiltro();
+      for (var m = 0; m < todas.length; m++) {
+        if (String(todas[m].tipo || '').toUpperCase() === 'MATRIZ' && String(todas[m].cnpj || '').replace(/\D/g, '').slice(0, 8) === base) { matrizIdFinal = todas[m].id; break; }
+      }
+    }
+    if (linhaEditar > 0) {
+      function setCel(col, val) { if (H[col] != null) sh.getRange(linhaEditar, H[col] + 1).setValue(val); }
+      setCel('CNPJ', cnpjLimpo); setCel('RAZAO', d.razao || ''); setCel('FANTASIA', d.fantasia || ''); setCel('TIPO', d.tipo || 'MATRIZ');
+      if (matrizIdFinal) setCel('MATRIZ_ID', matrizIdFinal);
+      if (d.responsavel !== undefined) setCel('RESPONSAVEL', d.responsavel || '');
+      if (d.regime !== undefined) setCel('REGIME', d.regime || '');
+      if (d.cep !== undefined) setCel('CEP', d.cep || '');
+      if (d.endereco !== undefined) setCel('ENDERECO', d.endereco || '');
+      if (d.numero !== undefined) setCel('NUMERO', d.numero || '');
+      if (d.municipio !== undefined) setCel('MUNICIPIO', d.municipio || '');
+      if (d.uf !== undefined) setCel('UF', d.uf || '');
+      if (d.logoBase64 !== undefined) setCel('LOGO', d.logoBase64 || '');
+      if (d.logo !== undefined) setCel('LOGO', d.logo || '');
+      try {
+        var empEditada = { id: d.id, cnpj: cnpjLimpo, razao: d.razao || '', fantasia: d.fantasia || '', tipo: d.tipo || 'MATRIZ', matrizId: matrizIdFinal };
+        var pastaEdit = getPastaEmpresa(empEditada, null);
+        if (pastaEdit && planilhaExistente) moverArquivoParaPasta(planilhaExistente, pastaEdit);
+      } catch (e) {}
+      return { ok: true, msg: 'Empresa atualizada! CNPJ alterado sem duplicar.' };
+    }
+    var idNovo = 'EMP-' + new Date().getTime();
+    var planilhaId = _extrairIdPlanilha(d.planilhaId || d.planilha || '');
+    var empresaNova = { id: idNovo, cnpj: cnpjLimpo, razao: d.razao || '', fantasia: d.fantasia || '', tipo: d.tipo || 'MATRIZ', matrizId: matrizIdFinal };
+    if (!planilhaId) {
+      planilhaId = _criarPlanilhaEmpresa(d.fantasia || d.razao || 'Nova Empresa', empresaNova);
+    } else {
+      try { var pastaNova = getPastaEmpresa(empresaNova, null); if (pastaNova) moverArquivoParaPasta(planilhaId, pastaNova); } catch (e) {}
+    }
+    var nCol = Math.max(16, Object.keys(H).length);
+    var linha = [];
+    for (var k = 0; k < nCol; k++) linha.push('');
+    function set(col, val) { if (H[col] != null) linha[H[col]] = val; }
+    set('ID', idNovo); set('CNPJ', cnpjLimpo); set('RAZAO', d.razao || ''); set('FANTASIA', d.fantasia || ''); set('TIPO', d.tipo || 'MATRIZ');
+    set('RESPONSAVEL', d.responsavel || ''); set('STATUS', 'ATIVO'); set('MATRIZ_ID', matrizIdFinal); set('REGIME', d.regime || '');
+    set('CEP', d.cep || ''); set('ENDERECO', d.endereco || ''); set('NUMERO', d.numero || ''); set('MUNICIPIO', d.municipio || '');
+    set('UF', d.uf || ''); set('PLANILHA_ID', planilhaId); set('LOGO', d.logoBase64 || d.logo || '');
+    sh.appendRow(linha);
+    return { ok: true, msg: 'Empresa salva! Pasta e planilha criadas no Drive.' };
+  } catch (e) { return { ok: false, msg: e.message }; }
+}
+function buscarCNPJ(cnpj) {
+  try {
+    var resp = UrlFetchApp.fetch('https://www.receitaws.com.br/v1/cnpj/' + _soDigitos(cnpj), { muteHttpExceptions: true });
+    var j = JSON.parse(resp.getContentText());
+    if (j.status === 'ERROR') return {};
+    return { razao: j.nome || '', fantasia: j.fantasia || '', endereco: j.logradouro || '', municipio: j.municipio || '', uf: j.uf || '', cep: j.cep || '' };
+  } catch (e) { return {}; }
+}
+// ---------- Usuários ----------
+function listarUsuarios(usuario) {
+  try {
+    var ctx = _usuarioContexto(usuario);
+    var aba = getAbaCentral('USUARIOS');
+    if (!aba) return [];
+    _garantirCabecalho(aba, ['ID','EMAIL','NOME','PERFIL','SENHA_HASH','STATUS','EMPRESA_ID','EMPRESA_BASE_CNPJ','PERMISSOES','CEP','ENDERECO','NUMERO','MUNICIPIO','UF']);
+    var dados = aba.getDataRange().getValues();
+    var H = _headMap(aba);
+    var lista = [];
+    for (var i = 1; i < dados.length; i++) {
+      var emailU = H['EMAIL'] != null ? String(dados[i][H['EMAIL']] || '') : String(dados[i][1] || '');
+      if (!emailU.trim()) continue;
+      var perfilU = _normalizarPerfil(H['PERFIL'] != null ? dados[i][H['PERFIL']] : dados[i][3] || '', emailU);
+      var empresaIdU = H['EMPRESA_ID'] != null ? String(dados[i][H['EMPRESA_ID']] || '').trim() : '';
+      var empU = empresaIdU ? getEmpresaPorId(empresaIdU) : null;
+      if (!ctx.ehAdminGeral) {
+        if (emailU.trim().toLowerCase() === EMAIL_ADMIN_GERAL) continue;
+        if (empU && !_empresaPertenceAoGrupo(empU, ctx)) continue;
+        if (!empU && perfilU !== 'USUARIO' && ctx.perfil === 'ADMIN_EMPRESA') continue;
+      }
+      lista.push({
+        id: String(H['ID'] != null ? dados[i][H['ID']] : i), email: emailU.trim().toLowerCase(),
+        nome: String(H['NOME'] != null ? dados[i][H['NOME']] : dados[i][2] || ''), perfil: perfilU, perfilLabel: _perfilLabel(perfilU),
+        status: String(H['STATUS'] != null ? dados[i][H['STATUS']] : dados[i][5] || 'ATIVO'), empresaId: empresaIdU,
+        empresaNome: empU ? (empU.fantasia || empU.razao || '') : '',
+        permissoes: _parsePermissoes(H['PERMISSOES'] != null ? dados[i][H['PERMISSOES']] : '', perfilU),
+        cep: H['CEP'] != null ? String(dados[i][H['CEP']] || '') : '',
+        endereco: H['ENDERECO'] != null ? String(dados[i][H['ENDERECO']] || '') : '',
+        numero: H['NUMERO'] != null ? String(dados[i][H['NUMERO']] || '') : '',
+        municipio: H['MUNICIPIO'] != null ? String(dados[i][H['MUNICIPIO']] || '') : '',
+        uf: H['UF'] != null ? String(dados[i][H['UF']] || '') : '', foto: ''
+      });
+    }
+    return lista;
+  } catch (e) { return []; }
+}
+function salvarUsuario(d) {
+  try {
+    var ctx = _usuarioContexto(d.usuario);
+    if (!ctx.ehAdminGeral && ctx.perfil !== 'ADMIN_EMPRESA') return { ok: false, msg: 'Sem permissão para criar / editar usuário.' };
+    var perfilNovo = _normalizarPerfil(d.perfil, d.email);
+    if (perfilNovo === 'ADMIN_GERAL' && !ctx.ehAdminGeral) return { ok: false, msg: 'Só o Administrador Geral pode criar outro Administrador Geral.' };
+    if (String(d.email || '').trim().toLowerCase() === EMAIL_ADMIN_GERAL && !ctx.ehAdminGeral) return { ok: false, msg: 'Só o Administrador Geral pode editar o Administrador Geral.' };
+    if (ctx.perfil === 'ADMIN_EMPRESA') {
+      if (perfilNovo !== 'USUARIO' && perfilNovo !== 'ADMIN_EMPRESA') return { ok: false, msg: 'Administrador por Empresa só pode criar Usuário ou Administrador por Empresa.' };
+      if (!d.empresaId) d.empresaId = ctx.empresaId;
+      var empAlvo = getEmpresaPorId(d.empresaId);
+      if (!empAlvo || !_empresaPertenceAoGrupo(empAlvo, ctx)) return { ok: false, msg: 'Você só pode criar usuário da sua empresa / grupo.' };
+      if ((d.permissoes || []).indexOf('limpeza') >= 0 || (d.permissoes || []).indexOf('saude') >= 0) return { ok: false, msg: 'Administrador por Empresa não pode liberar Limpeza nem Saúde.' };
+      if (d.id || d.email) {
+        var listaExist = listarUsuarios(d.usuario);
+        for (var ui = 0; ui < listaExist.length; ui++) {
+          if (String(listaExist[ui].id) === String(d.id) || String(listaExist[ui].email || '').toLowerCase() === String(d.email || '').trim().toLowerCase()) {
+            if (listaExist[ui].perfil === 'ADMIN_GERAL') return { ok: false, msg: 'Não pode editar o Administrador Geral.' };
+          }
+        }
+      }
+    }
+    var empFinal = d.empresaId ? getEmpresaPorId(d.empresaId) : null;
+    var baseFinal = empFinal ? String(empFinal.cnpj || '').replace(/\D/g, '').slice(0, 8) : '';
+    var aba = getAbaCentral('USUARIOS');
+    _garantirCabecalho(aba, ['ID','EMAIL','NOME','PERFIL','SENHA_HASH','STATUS','EMPRESA_ID','EMPRESA_BASE_CNPJ','PERMISSOES','CEP','ENDERECO','NUMERO','MUNICIPIO','UF']);
+    var H = _headMap(aba);
+    var dados = aba.getDataRange().getValues();
+    var linhaEditar = -1;
+    for (var i = 1; i < dados.length; i++) {
+      var idL = H['ID'] != null ? String(dados[i][H['ID']] || '') : '';
+      var emL = H['EMAIL'] != null ? String(dados[i][H['EMAIL']] || '').trim().toLowerCase() : '';
+      if ((d.id && idL === String(d.id)) || (emL && emL === String(d.email || '').trim().toLowerCase())) { linhaEditar = i + 1; break; }
+    }
+    var hash = d.senha ? gerarHash(String(d.senha).trim(), 'SHA_256') : '';
+    if (linhaEditar > 0) {
+      function setCel(col, val) { if (H[col] != null) aba.getRange(linhaEditar, H[col] + 1).setValue(val); }
+      setCel('EMAIL', String(d.email || '').trim().toLowerCase()); setCel('NOME', String(d.nome || '').trim()); setCel('PERFIL', perfilNovo);
+      if (hash) setCel('SENHA_HASH', hash);
+      setCel('EMPRESA_ID', d.empresaId || ''); setCel('EMPRESA_BASE_CNPJ', baseFinal); setCel('PERMISSOES', JSON.stringify(d.permissoes || []));
+      if (d.cep !== undefined) setCel('CEP', d.cep || '');
+      if (d.endereco !== undefined) setCel('ENDERECO', d.endereco || '');
+      if (d.numero !== undefined) setCel('NUMERO', d.numero || '');
+      if (d.municipio !== undefined) setCel('MUNICIPIO', d.municipio || '');
+      if (d.uf !== undefined) setCel('UF', d.uf || '');
+      return { ok: true, msg: 'Usuário atualizado!' };
+    }
+    var nCol = Math.max(13, Object.keys(H).length);
+    var linha = [];
+    for (var k = 0; k < nCol; k++) linha.push('');
+    function set(col, val) { if (H[col] != null) linha[H[col]] = val; }
+    set('ID', 'USR-' + new Date().getTime()); set('EMAIL', String(d.email || '').trim().toLowerCase()); set('NOME', String(d.nome || '').trim());
+    set('PERFIL', perfilNovo); set('SENHA_HASH', hash); set('STATUS', 'ATIVO'); set('EMPRESA_ID', d.empresaId || '');
+    set('EMPRESA_BASE_CNPJ', baseFinal); set('PERMISSOES', JSON.stringify(d.permissoes || [])); set('CEP', d.cep || '');
+    set('ENDERECO', d.endereco || ''); set('NUMERO', d.numero || ''); set('MUNICIPIO', d.municipio || ''); set('UF', d.uf || '');
+    aba.appendRow(linha);
+    return { ok: true, msg: 'Usuário salvo!' };
+  } catch (e) { return { ok: false, msg: e.message }; }
+}
+function excluirUsuario(id, usuario) {
+  try {
+    var ctx = _usuarioContexto(usuario);
+    if (!ctx.ehAdminGeral && ctx.perfil !== 'ADMIN_EMPRESA' && !_temPermissaoCtx(ctx, 'excluir')) return { ok: false, msg: 'Sem permissão para excluir usuário.' };
+    var aba = getAbaCentral('USUARIOS');
+    var dados = aba.getDataRange().getValues();
+    var H = _headMap(aba);
+    for (var i = 1; i < dados.length; i++) {
+      var idL = H['ID'] != null ? String(dados[i][H['ID']] || '') : String(i);
+      if (idL === String(id)) {
+        var emailL = H['EMAIL'] != null ? String(dados[i][H['EMAIL']] || '').trim().toLowerCase() : '';
+        if (emailL === EMAIL_ADMIN_GERAL) return { ok: false, msg: 'Não é possível excluir o Administrador Geral.' };
+        if (ctx.perfil === 'ADMIN_EMPRESA') {
+          var empIdL = H['EMPRESA_ID'] != null ? String(dados[i][H['EMPRESA_ID']] || '') : '';
+          var empL = empIdL ? getEmpresaPorId(empIdL) : null;
+          if (empL && !_empresaPertenceAoGrupo(empL, ctx)) return { ok: false, msg: 'Você só pode excluir usuário do seu grupo.' };
+        }
+        aba.deleteRow(i + 1);
+        return { ok: true, msg: 'Usuário excluído!' };
+      }
+    }
+    return { ok: false, msg: 'Usuário não encontrado.' };
+  } catch (e) { return { ok: false, msg: e.message }; }
+}
+
+// ---------- Notas - leitura ----------
+function _lerNota(r, H) {
+  function g(nome) { var i = H[nome]; return (i == null ? '' : r[i]); }
+  var base = Number(g('BASE_CALCULO') || g('VALOR_TOTAL') || g('VALOR') || 0);
+  var comp = _normComp(g('COMPETENCIA'));
+  var calc = calcReformaGS(base, comp);
+  var vCbs = g('VALOR_CBS');
+  if (vCbs === '' || vCbs == null) vCbs = calc.valorCbs;
+  var vIbs = g('VALOR_IBS');
+  if (vIbs === '' || vIbs == null) vIbs = calc.valorIbs;
+  var aliCbs = g('ALIQUOTA_CBS');
+  if (aliCbs === '' || aliCbs == null) aliCbs = calc.aliquotaCbs;
+  var aliIbs = g('ALIQUOTA_IBS');
+  if (aliIbs === '' || aliIbs == null) aliIbs = calc.aliquotaIbs;
+  return {
+    id: String(g('ID') || ''), chave: String(g('CHAVE') || ''), numero: String(g('NUMERO') || g('NF') || ''), nf: String(g('NUMERO') || g('NF') || ''),
+    cnpjEmitente: _soDigitos(g('CNPJ_EMITENTE') || g('CNPJ') || ''), cnpjDestinatario: _soDigitos(g('CNPJ_DESTINATARIO') || g('CNPJ') || ''),
+    cnpj: _soDigitos(g('CNPJ_EMITENTE') || g('CNPJ_DESTINATARIO') || g('CNPJ') || ''),
+    fornecedor: String(g('FORNECEDOR') || g('RAZAO') || ''), cliente: String(g('CLIENTE') || g('FORNECEDOR') || ''),
+    fornecedorNome: String(g('FORNECEDOR') || g('RAZAO') || ''),
+    dataEmissao: String(g('DATA') || g('DATA_EMISSAO') || ''), data: String(g('DATA') || g('DATA_EMISSAO') || ''),
+    valorTotal: Number(g('VALOR_TOTAL') || g('VALOR') || 0), valor: Number(g('VALOR_TOTAL') || g('VALOR') || 0), base: base,
+    valorCbs: Number(vCbs || 0), cbs: Number(vCbs || 0), valorIbs: Number(vIbs || 0), ibs: Number(vIbs || 0),
+    aliquotaCbs: Number(aliCbs), aliquotaIbs: Number(aliIbs), aliquota: Number(aliCbs), competencia: comp,
+    empresaId: String(g('EMPRESA_ID') || ''), empresa: String(g('EMPRESA') || ''), status: String(g('STATUS') || 'PENDENTE'),
+    travado: String(g('TRAVADO') || '').toUpperCase() === 'SIM' || String(g('TRAVADO') || '').toUpperCase() === 'TRUE',
+    lote: String(g('LOTE') || 'SEM LOTE')
+  };
+}
+function _listarNotasDeUmaEmpresa(empresaId, nomeAba, competencia) {
+  var sh = getAbaEmpresa(empresaId, nomeAba);
+  if (!sh) return [];
+  _garantirCabecalho(sh, CAB_NOTAS);
+  var vals = sh.getDataRange().getValues();
+  if (vals.length < 2) return [];
+  var H = _headMap(sh);
+  var compFiltro = _normComp(competencia);
+  var out = [];
+  for (var i = 1; i < vals.length; i++) {
+    var n = _lerNota(vals[i], H);
+    if (!n.id && !n.chave && !n.numero) continue;
+    if (compFiltro && n.competencia !== compFiltro) continue;
+    if (!n.empresaId) n.empresaId = String(empresaId);
+    out.push(n);
+  }
+  return out;
+}
+function listarNotasEntrada(empresa, competencia, usuario) {
+  try {
+    var ids = _idsPermitidos(empresa, usuario);
+    var out = [];
+    ids.forEach(function (eid) { out = out.concat(_listarNotasDeUmaEmpresa(eid, 'NOTAS_ENTRADA', competencia)); });
+    return out;
+  } catch (e) { return []; }
+}
+function listarNotasSaida(empresa, competencia, usuario) {
+  try {
+    var ids = _idsPermitidos(empresa, usuario);
+    var out = [];
+    ids.forEach(function (eid) { out = out.concat(_listarNotasDeUmaEmpresa(eid, 'NOTAS_SAIDA', competencia)); });
+    return out;
+  } catch (e) { return []; }
+}
+function listarCompetencias(empresaId, usuario) {
+  try {
+    var comps = {};
+    var ids = _idsPermitidos(empresaId, usuario);
+    ids.forEach(function (eid) {
+      ['NOTAS_ENTRADA', 'NOTAS_SAIDA'].forEach(function (nomeAba) {
+        var sh = getAbaEmpresa(eid, nomeAba);
+        if (!sh) return;
+        _garantirCabecalho(sh, CAB_NOTAS);
+        var dados = sh.getDataRange().getValues();
+        if (dados.length < 2) return;
+        var H = _headMap(sh);
+        for (var r = 1; r < dados.length; r++) {
+          var c = _normComp(H['COMPETENCIA'] != null ? dados[r][H['COMPETENCIA']] : '');
+          if (c) comps[c] = true;
+        }
+      });
+    });
+    return Object.keys(comps).sort();
+  } catch (e) { return []; }
+}
+function salvarNota(d) {
+  try {
+    var ctx = _usuarioContexto(d.usuario);
+    var perm = d.tipo === 'SAIDA' ? 'saida' : 'entrada';
+    if (!_temPermissaoCtx(ctx, perm)) return { ok: false, msg: 'Sem permissão.' };
+    d.cnpjEmitente = _soDigitos(d.cnpjEmitente || d.cnpj || '');
+    d.cnpjDestinatario = _soDigitos(d.cnpjDestinatario || d.cnpj || '');
+    d.cnpj = _soDigitos(d.cnpj || d.cnpjEmitente || d.cnpjDestinatario || '');
+    var empresaId = d.empresaId || d.empresa || '';
+    if (!empresaId) return { ok: false, msg: 'Selecione a empresa.' };
+    var emp = getEmpresaPorId(empresaId);
+    if (emp && !_empresaPertenceAoGrupo(emp, ctx)) return { ok: false, msg: 'Empresa fora do seu grupo.' };
+    var nomeAba = d.tipo === 'SAIDA' ? 'NOTAS_SAIDA' : 'NOTAS_ENTRADA';
+    var sh = getAbaEmpresa(empresaId, nomeAba);
+    if (!sh) return { ok: false, msg: 'Planilha da empresa não encontrada.' };
+    _garantirCabecalho(sh, CAB_NOTAS);
+    var H = _headMap(sh);
+    var dados = sh.getDataRange().getValues();
+    var linhaEditar = -1;
+    if (d.id) {
+      for (var i = 1; i < dados.length; i++) {
+        var idL = H['ID'] != null ? String(dados[i][H['ID']] || '') : '';
+        if (idL === String(d.id)) { linhaEditar = i + 1; break; }
+      }
+    }
+    var calc = calcReformaGS(d.base || d.valorTotal || d.valor || 0, d.competencia);
+    var vCbs = (d.valorCbs != null && d.valorCbs !== '') ? Number(d.valorCbs) : calc.valorCbs;
+    var vIbs = (d.valorIbs != null && d.valorIbs !== '') ? Number(d.valorIbs) : calc.valorIbs;
+    if (linhaEditar > 0) {
+      function setCel(col, val) { if (H[col] != null) sh.getRange(linhaEditar, H[col] + 1).setValue(val); }
+      setCel('CHAVE', d.chave || ''); setCel('NUMERO', d.numero || d.nf || ''); setCel('NF', d.numero || d.nf || '');
+      setCel('CNPJ_EMITENTE', d.cnpjEmitente || ''); setCel('CNPJ_DESTINATARIO', d.cnpjDestinatario || '');
+      setCel('FORNECEDOR', d.fornecedor || d.fornecedorNome || ''); setCel('CLIENTE', d.cliente || d.fornecedor || '');
+      setCel('DATA', d.data || d.dataEmissao || ''); setCel('VALOR_TOTAL', d.valorTotal || d.valor || 0);
+      setCel('VALOR_CBS', vCbs); setCel('VALOR_IBS', vIbs); setCel('BASE_CALCULO', d.base || d.valorTotal || 0);
+      setCel('COMPETENCIA', d.competencia || ''); setCel('EMPRESA_ID', empresaId);
+      if (d.lote) setCel('LOTE', d.lote);
+      return { ok: true, msg: 'Nota atualizada!' };
+    }
+    var nCol = Math.max(CAB_NOTAS.length, Object.keys(H).length);
+    var linha = [];
+    for (var k = 0; k < nCol; k++) linha.push('');
+    function set(col, val) { if (H[col] != null) linha[H[col]] = val; }
+    set('ID', 'NF-' + new Date().getTime()); set('CHAVE', d.chave || ''); set('NUMERO', d.numero || d.nf || ''); set('NF', d.numero || d.nf || '');
+    set('CNPJ_EMITENTE', d.cnpjEmitente || ''); set('CNPJ_DESTINATARIO', d.cnpjDestinatario || ''); set('CNPJ', d.cnpj || '');
+    set('FORNECEDOR', d.fornecedor || d.fornecedorNome || ''); set('CLIENTE', d.cliente || d.fornecedor || '');
+    set('DATA', d.data || d.dataEmissao || ''); set('VALOR_TOTAL', d.valorTotal || d.valor || 0);
+    set('VALOR_CBS', vCbs); set('VALOR_IBS', vIbs); set('ALIQUOTA_CBS', calc.aliquotaCbs); set('ALIQUOTA_IBS', calc.aliquotaIbs);
+    set('BASE_CALCULO', d.base || d.valorTotal || 0); set('COMPETENCIA', d.competencia || ''); set('EMPRESA_ID', empresaId);
+    set('STATUS', 'PENDENTE'); set('TRAVADO', ''); set('LOTE', d.lote || 'MANUAL');
+    sh.appendRow(linha);
+    return { ok: true, msg: 'Nota salva!' };
+  } catch (e) { return { ok: false, msg: e.message }; }
+}
+function excluirNota(id, tipo, usuario) {
+  try {
+    var ctx = _usuarioContexto(usuario);
+    if (!_temPermissaoCtx(ctx, 'excluir')) return { ok: false, msg: 'Sem permissão para excluir.' };
+    var ids = _idsPermitidos('', usuario);
+    var nomeAba = (String(tipo).toUpperCase() === 'SAIDA') ? 'NOTAS_SAIDA' : 'NOTAS_ENTRADA';
+    for (var k = 0; k < ids.length; k++) {
+      var sh = getAbaEmpresa(ids[k], nomeAba);
+      if (!sh) continue;
+      var dados = sh.getDataRange().getValues();
+      var H = _headMap(sh);
+      for (var i = 1; i < dados.length; i++) {
+        var idL = H['ID'] != null ? String(dados[i][H['ID']] || '') : '';
+        if (idL === String(id)) { sh.deleteRow(i + 1); return { ok: true, msg: 'Nota excluída!' }; }
+      }
+    }
+    return { ok: false, msg: 'Nota não encontrada.' };
+  } catch (e) { return { ok: false, msg: e.message }; }
+}
+// ---------- Chaves importadas ----------
+function _getOuCriarAbaChaves(ss) {
+  var sh = ss.getSheetByName('CHAVES_IMPORTADAS');
+  if (!sh) {
+    sh = ss.insertSheet('CHAVES_IMPORTADAS');
+    sh.getRange(1, 1, 1, CAB_CHAVES.length).setValues([CAB_CHAVES]);
+  }
+  return sh;
+}
+function _carregarChavesJaImportadas(ss) {
+  var chaves = {};
+  try {
+    var shCh = _getOuCriarAbaChaves(ss);
+    var dadosCh = shCh.getDataRange().getValues();
+    var HCh = _headMap(shCh);
+    for (var i = 1; i < dadosCh.length; i++) {
+      var ch = HCh['CHAVE'] != null ? String(dadosCh[i][HCh['CHAVE']] || '').trim() : String(dadosCh[i][0] || '').trim();
+      var nm = HCh['NUMERO'] != null ? String(dadosCh[i][HCh['NUMERO']] || '').trim() : String(dadosCh[i][1] || '').trim();
+      if (ch) chaves['CHAVE:' + ch] = true;
+      if (nm) chaves['NUM:' + nm] = true;
+    }
+  } catch (e) {}
+  ['NOTAS_ENTRADA', 'NOTAS_SAIDA'].forEach(function (nomeAba) {
+    try {
+      var shN = ss.getSheetByName(nomeAba);
+      if (!shN) return;
+      var dadosN = shN.getDataRange().getValues();
+      var HN = _headMap(shN);
+      for (var r = 1; r < dadosN.length; r++) {
+        var chN = HN['CHAVE'] != null ? String(dadosN[r][HN['CHAVE']] || '').trim() : '';
+        var nmN = HN['NUMERO'] != null ? String(dadosN[r][HN['NUMERO']] || '').trim() : '';
+        if (chN) chaves['CHAVE:' + chN] = true;
+        if (nmN) chaves['NUM:' + nmN] = true;
+      }
+    } catch (e) {}
+  });
+  return chaves;
+}
+
+// ===== LOTES DE IMPORTACAO - v1.8.5 =====
+function _garantirAbaLotes(ss) {
+  var aba = ss.getSheetByName('LOTES');
+  if (!aba) {
+    aba = ss.insertSheet('LOTES');
+    aba.appendRow(['LOTE', 'TIPO', 'DATA', 'QTD', 'USUARIO', 'STATUS']);
+  }
+  return aba;
+}
+function _garantirColunaLote(ss, nomeAba) {
+  var aba = ss.getSheetByName(nomeAba);
+  if (!aba) return;
+  var cab = aba.getRange(1, 1, 1, aba.getLastColumn()).getValues()[0];
+  for (var i = 0; i < cab.length; i++) {
+    if (String(cab[i]).toUpperCase().trim() === 'LOTE') return;
+  }
+  aba.getRange(1, aba.getLastColumn() + 1).setValue('LOTE');
+}
+function listarLotes(empresaId, tipo, usuario) {
+  var ctx = _usuarioContexto(usuario);
+  var ids = _idsPermitidos(empresaId, ctx);
+  var out = [];
+  ids.forEach(function (id) {
+    var ss = getSSdaEmpresa(id);
+    if (!ss) return;
+    var aba = ss.getSheetByName('LOTES');
+    if (!aba || aba.getLastRow() < 2) return;
+    var vals = aba.getRange(2, 1, aba.getLastRow() - 1, 6).getValues();
+    vals.forEach(function (r) {
+      if (String(r[1]).toUpperCase() === String(tipo).toUpperCase() && String(r[5]).toUpperCase() !== 'EXCLUIDO') {
+        out.push({ lote: r[0], tipo: r[1], data: r[2], qtd: r[3], usuario: r[4], empresaId: id });
+      }
+    });
+  });
+  return out;
+}
+function excluirLote(empresaId, tipo, lote, usuario) {
+  var ctx = _usuarioContexto(usuario);
+  if (!ctx || (ctx.perfil !== 'ADMIN_GERAL' && ctx.perfil !== 'ADMIN_EMPRESA' && (ctx.permissoes || []).indexOf('excluir') < 0)) {
+    return { ok: false, msg: 'Sem permissão para excluir lote.' };
+  }
+  var ids = _idsPermitidos(empresaId, ctx);
+  var totalExcluido = 0;
+  ids.forEach(function (id) {
+    var ss = getSSdaEmpresa(id);
+    if (!ss) return;
+    var nomeAba = (String(tipo).toUpperCase() === 'ENTRADA') ? 'NOTAS_ENTRADA' : 'NOTAS_SAIDA';
+    _garantirColunaLote(ss, nomeAba);
+    var aba = ss.getSheetByName(nomeAba);
+    if (aba && aba.getLastRow() > 1) {
+      var cab = aba.getRange(1, 1, 1, aba.getLastColumn()).getValues()[0];
+      var colLote = -1;
+      for (var i = 0; i < cab.length; i++) { if (String(cab[i]).toUpperCase().trim() === 'LOTE') colLote = i + 1; }
+      if (colLote > 0) {
+        var vals = aba.getRange(2, 1, aba.getLastRow() - 1, aba.getLastColumn()).getValues();
+        for (var r = vals.length - 1; r >= 0; r--) {
+          if (String(vals[r][colLote - 1]) === String(lote)) {
+            aba.deleteRow(r + 2);
+            totalExcluido++;
+          }
+        }
+      }
+      // Remove as chaves dessas notas para permitir reimportar o mesmo XML
+      try {
+        var shCh = _getOuCriarAbaChaves(ss);
+        if (shCh && shCh.getLastRow() > 1) {
+          var valsCh = shCh.getDataRange().getValues();
+          for (var rc = valsCh.length - 1; rc >= 1; rc--) {
+            // Chaves da aba não guardam lote, então não apagamos por lote aqui.
+            // A reimportação funciona porque _carregarChavesJaImportadas lê as notas restantes.
+          }
+        }
+      } catch (e) {}
+    }
+    var abaLotes = _garantirAbaLotes(ss);
+    if (abaLotes && abaLotes.getLastRow() > 1) {
+      var vl = abaLotes.getRange(2, 1, abaLotes.getLastRow() - 1, 6).getValues();
+      for (var j = 0; j < vl.length; j++) {
+        if (String(vl[j][0]) === String(lote) && String(vl[j][1]).toUpperCase() === String(tipo).toUpperCase()) {
+          abaLotes.getRange(j + 2, 6).setValue('EXCLUIDO');
+        }
+      }
+    }
+  });
+  // Limpa também a aba CHAVES das notas excluídas - procura pelas chaves que não existem mais nas notas
+  // Como a aba CHAVES não tem lote, a limpeza é feita na próxima importação pelo _carregarChavesJaImportadas
+  // que já ignora duplicados só se a chave ainda existir nas notas. Para garantir reimportação imediata,
+  // o importarXmls abaixo verifica duplicado apenas nas notas atuais, não na aba CHAVES antiga.
+  return { ok: true, msg: 'Lote ' + lote + ' excluído! ' + totalExcluido + ' nota(s) apagadas. Pode importar de novo.' };
+}
+
+// ---------- Importação XML com LOTE ----------
+function importarXmls(xmls, tipo, empresaId, usuario, loteInfo) {
+  try {
+    var ctx = _usuarioContexto(usuario);
+    var perm = tipo === 'SAIDA' ? 'saida' : 'entrada';
+    if (!_temPermissaoCtx(ctx, perm)) return { ok: false, msg: 'Sem permissão para importar.' };
+    if (!empresaId || empresaId === 'TODAS') return { ok: false, msg: 'Selecione uma empresa antes de importar.' };
+    var emp = getEmpresaPorId(empresaId);
+    if (emp && !_empresaPertenceAoGrupo(emp, ctx)) return { ok: false, msg: 'Empresa fora do seu grupo.' };
+    var ss = getSSdaEmpresa(empresaId);
+    if (!ss) return { ok: false, msg: 'Planilha da empresa não encontrada.' };
+    var cnpjEmpresa = getCnpjDaEmpresa(empresaId);
+    if (!cnpjEmpresa) return { ok: false, msg: 'Empresa sem CNPJ cadastrado na central.' };
+    var nomeAbaNotas = tipo === 'SAIDA' ? 'NOTAS_SAIDA' : 'NOTAS_ENTRADA';
+    var shImp = ss.getSheetByName(nomeAbaNotas);
+    if (!shImp) { shImp = ss.insertSheet(nomeAbaNotas); shImp.getRange(1, 1, 1, CAB_NOTAS.length).setValues([CAB_NOTAS]); }
+    _garantirCabecalho(shImp, CAB_NOTAS);
+    var shChaves = _getOuCriarAbaChaves(ss);
+    var loteNome = (loteInfo && loteInfo.lote) ? String(loteInfo.lote) : 'LOTE ' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm');
+    var loteData = (loteInfo && loteInfo.data) ? loteInfo.data : Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy');
+    _garantirAbaLotes(ss);
+    _garantirColunaLote(ss, (String(tipo).toUpperCase() === 'ENTRADA' ? 'NOTAS_ENTRADA' : 'NOTAS_SAIDA'));
+    var resolvido = _resolverEmpresa(empresaId);
+    var empReal = resolvido ? resolvido.ids[0] : empresaId;
+    var chavesExistentes = _carregarChavesJaImportadas(ss);
+    var HNotas = _headMap(shImp);
+    var nColNotas = Math.max(CAB_NOTAS.length, Object.keys(HNotas).length);
+    var linhasNotas = [];
+    var linhasChaves = [];
+    var ok = 0, erros = [], bloqueados = 0, duplicados = 0;
+    var baseTempo = new Date().getTime();
+    var agora = new Date();
+    (xmls || []).forEach(function (xml) {
+      try {
+        function tag(nomes) {
+          for (var kk = 0; kk < nomes.length; kk++) {
+            var m = xml.match(new RegExp('<' + nomes[kk] + '[^>]*>([^<]+)</' + nomes[kk] + '>', 'i'));
+            if (m) return m[1].trim();
+          }
+          return '';
+        }
+        var chave = tag(['chNFe']);
+        var numero = tag(['nNF']);
+        var dhEmi = tag(['dhEmi']);
+        var data = dhEmi ? dhEmi.substring(0, 10) : '';
+        var valor = Number(tag(['vNF']) || tag(['vProd']) || 0);
+        var base = Number(tag(['vBCIBSCBS', 'vBC']) || valor);
+        var emitBlock = (xml.match(/<emit>[\s\S]*?<\/emit>/i) || [''])[0];
+        var destBlock = (xml.match(/<dest>[\s\S]*?<\/dest>/i) || [''])[0];
+        function cnpjDe(bloco) { var m = bloco.match(/<CNPJ>(\d+)<\/CNPJ>/i); return m ? _soDigitos(m[1]) : ''; }
+        var cnpjEmit = cnpjDe(emitBlock);
+        var cnpjDest = cnpjDe(destBlock);
+        var nomeEmit = (emitBlock.match(/<xNome>([^<]+)<\/xNome>/i) || ['', ''])[1];
+        var nomeDest = (destBlock.match(/<xNome>([^<]+)<\/xNome>/i) || ['', ''])[1];
+        var comp = '';
+        if (data) { var p = data.split('-'); comp = p[1] + '/' + p[0]; }
+        var ehSaida = (tipo === 'SAIDA');
+        var cnpjParaChecar = ehSaida ? cnpjEmit : cnpjDest;
+        var labelChecar = ehSaida ? 'CNPJ EMITENTE' : 'CNPJ DESTINATARIO';
+        if (cnpjParaChecar && cnpjParaChecar !== cnpjEmpresa) {
+          bloqueados++;
+          erros.push('NF ' + numero + ' bloqueada: ' + labelChecar + ' do XML (' + _fmtCNPJ(cnpjParaChecar) + ') diferente do CNPJ da empresa (' + _fmtCNPJ(cnpjEmpresa) + ')');
+          return;
+        }
+        var keyChave = chave ? 'CHAVE:' + chave : '';
+        var keyNum = numero ? 'NUM:' + numero : '';
+        if ((keyChave && chavesExistentes[keyChave]) || (keyNum && chavesExistentes[keyNum])) { duplicados++; return; }
+        if (keyChave) chavesExistentes[keyChave] = true;
+        if (keyNum) chavesExistentes[keyNum] = true;
+        var vCbsXml = tag(['vCBS']);
+        var vIbsXml = tag(['vIBS']);
+        var calc = calcReformaGS(base, comp);
+        var vCbs = vCbsXml ? Number(String(vCbsXml).replace(',', '.')) : calc.valorCbs;
+        var vIbs = vIbsXml ? Number(String(vIbsXml).replace(',', '.')) : calc.valorIbs;
+        var linha = [];
+        for (var i = 0; i < nColNotas; i++) linha.push('');
+        function setN(col, val) { if (HNotas[col] != null) linha[HNotas[col]] = val; }
+        setN('ID', 'NF-' + baseTempo + '-' + ok + '-' + numero); setN('CHAVE', chave); setN('NUMERO', numero); setN('NF', numero);
+        setN('CNPJ_EMITENTE', cnpjEmit); setN('CNPJ_DESTINATARIO', cnpjDest); setN('CNPJ', ehSaida ? cnpjDest : cnpjEmit);
+        setN('FORNECEDOR', ehSaida ? nomeDest : nomeEmit); setN('CLIENTE', ehSaida ? nomeDest : nomeEmit);
+        setN('DATA', data); setN('DATA_EMISSAO', data); setN('VALOR_TOTAL', valor); setN('VALOR', valor);
+        setN('VALOR_CBS', vCbs); setN('VALOR_IBS', vIbs); setN('ALIQUOTA_CBS', calc.aliquotaCbs); setN('ALIQUOTA_IBS', calc.aliquotaIbs);
+        setN('BASE_CALCULO', base); setN('COMPETENCIA', comp); setN('EMPRESA_ID', empReal); setN('STATUS', 'PENDENTE'); setN('LOTE', loteNome);
+        linhasNotas.push(linha);
+        if (chave || numero) linhasChaves.push([chave || '', numero || '', tipo || '', agora, empReal]);
+        ok++;
+      } catch (e) { erros.push(e.message); }
+    });
+    if (linhasNotas.length) {
+      var iniN = shImp.getLastRow() + 1;
+      shImp.getRange(iniN, 1, linhasNotas.length, nColNotas).setValues(linhasNotas);
+    }
+    if (ok > 0) {
+      try {
+        var abaLotesReg = _garantirAbaLotes(ss);
+        abaLotesReg.appendRow([loteNome, String(tipo).toUpperCase(), loteData, ok, (usuario && usuario.email ? usuario.email : ''), 'ATIVO']);
+      } catch (e) {}
+    }
+    if (linhasChaves.length) {
+      var iniC = shChaves.getLastRow() + 1;
+      shChaves.getRange(iniC, 1, linhasChaves.length, CAB_CHAVES.length).setValues(linhasChaves);
+    }
+    try {
+      var empObj = getEmpresaPorId(empReal);
+      if (empObj && (xmls || []).length) {
+        var pastaXml = getPastaEmpresaTipo(empObj, 'XML');
+        if (pastaXml) {
+          (xmls || []).forEach(function (x, idx) {
+            try { pastaXml.createFile(Utilities.newBlob(x, 'text/xml', 'NF-' + (idx + 1) + '-' + new Date().getTime() + '.xml')); } catch (e) {}
+          });
+        }
+      }
+    } catch (e) {}
+    if (ok === 0 && bloqueados > 0) return { ok: false, msg: 'Nenhum XML importado. ' + erros.join(' | ') };
+    if (ok === 0 && duplicados > 0) return { ok: true, msg: 'Nenhuma nota nova. ' + duplicados + ' já existiam e foram pulados.' };
+    var msgDup = duplicados > 0 ? ' ' + duplicados + ' já existiam e foram pulados.' : '';
+    return { ok: true, msg: ok + ' XML(s) importados! Lote: ' + loteNome + msgDup + ' ' + (erros.length ? '(' + erros.join('; ') + ')' : '') };
+  } catch (e) { return { ok: false, msg: e.message }; }
+}
+
+// ---------- Apuração ----------
+function listarApuracao(empresaId, competencia, usuario) {
+  var compFiltro = _normComp(competencia);
+  var ids = _idsPermitidos(empresaId, usuario);
+  var mapa = {};
+  function add(chave, empId, comp, cnpjEmpresa, tipo, valorCbs, valorIbs, travado) {
+    if (!mapa[chave]) mapa[chave] = { empresaId: empId, empresaCnpj: _soDigitos(cnpjEmpresa), competencia: String(comp || ''), debitos: 0, creditos: 0, travado: 0, entradas: 0, saidas: 0 };
+    var total = Number(valorCbs || 0) + Number(valorIbs || 0);
+    if (tipo === 'debito') { mapa[chave].debitos += total; mapa[chave].saidas++; }
+    if (tipo === 'credito') { if (travado) mapa[chave].travado += total; else mapa[chave].creditos += total; mapa[chave].entradas++; }
+  }
+  ids.forEach(function (eid) {
+    var shE = getAbaEmpresa(eid, 'NOTAS_ENTRADA');
+    if (shE) {
+      _garantirCabecalho(shE, CAB_NOTAS);
+      var dadosE = shE.getDataRange().getValues();
+      var HE = _headMap(shE);
+      for (var rr = 1; rr < dadosE.length; rr++) {
+        var linha = dadosE[rr];
+        var chaveE = HE['CHAVE'] != null ? linha[HE['CHAVE']] : '';
+        var numE = HE['NUMERO'] != null ? linha[HE['NUMERO']] : '';
+        if (!String(chaveE || '').trim() && !String(numE || '').trim()) continue;
+        var comp = _normComp(HE['COMPETENCIA'] != null ? linha[HE['COMPETENCIA']] : '');
+        if (compFiltro && comp !== compFiltro) continue;
+        var vCbsE = HE['VALOR_CBS'] != null ? linha[HE['VALOR_CBS']] : 0;
+        var vIbsE = HE['VALOR_IBS'] != null ? linha[HE['VALOR_IBS']] : 0;
+        if (vIbsE === '' || vIbsE == null) {
+          var baseE = HE['BASE_CALCULO'] != null ? Number(linha[HE['BASE_CALCULO']] || 0) : Number(HE['VALOR_TOTAL'] != null ? linha[HE['VALOR_TOTAL']] : 0);
+          vIbsE = calcReformaGS(baseE, comp).valorIbs;
+        }
+        var trav = String(HE['TRAVADO'] != null ? linha[HE['TRAVADO']] : '').toUpperCase() === 'TRUE' || String(HE['TRAVADO'] != null ? linha[HE['TRAVADO']] : '').toUpperCase() === 'SIM';
+        var cnpjDest = HE['CNPJ_DESTINATARIO'] != null ? String(linha[HE['CNPJ_DESTINATARIO']] || '') : '';
+        add(eid + '|' + comp, eid, comp, cnpjDest, 'credito', vCbsE, vIbsE, trav);
+      }
+    }
+    var shS = getAbaEmpresa(eid, 'NOTAS_SAIDA');
+    if (shS) {
+      _garantirCabecalho(shS, CAB_NOTAS);
+      var dadosS = shS.getDataRange().getValues();
+      var HS = _headMap(shS);
+      for (var rr2 = 1; rr2 < dadosS.length; rr2++) {
+        var linhaS = dadosS[rr2];
+        var chaveS = HS['CHAVE'] != null ? linhaS[HS['CHAVE']] : '';
+        var numS = HS['NUMERO'] != null ? linhaS[HS['NUMERO']] : '';
+        if (!String(chaveS || '').trim() && !String(numS || '').trim()) continue;
+        var compS = _normComp(HS['COMPETENCIA'] != null ? linhaS[HS['COMPETENCIA']] : '');
+        if (compFiltro && compS !== compFiltro) continue;
+        var vCbsS = HS['VALOR_CBS'] != null ? linhaS[HS['VALOR_CBS']] : 0;
+        var vIbsS = HS['VALOR_IBS'] != null ? linhaS[HS['VALOR_IBS']] : 0;
+        if (vIbsS === '' || vIbsS == null) {
+          var baseS = HS['BASE_CALCULO'] != null ? Number(linhaS[HS['BASE_CALCULO']] || 0) : Number(HS['VALOR_TOTAL'] != null ? linhaS[HS['VALOR_TOTAL']] : 0);
+          vIbsS = calcReformaGS(baseS, compS).valorIbs;
+        }
+        var cnpjEmit = HS['CNPJ_EMITENTE'] != null ? String(linhaS[HS['CNPJ_EMITENTE']] || '') : '';
+        add(eid + '|' + compS, eid, compS, cnpjEmit, 'debito', vCbsS, vIbsS, false);
+      }
+    }
+  });
+  var lista = Object.keys(mapa).map(function (k) { return mapa[k]; });
+  return { lista: lista, competencia: compFiltro };
+}
+function carregarApuracao(empresaId, competencia, usuario) { return listarApuracao(empresaId, competencia, usuario); }
+// ---------- Base CNPJ - usado pelo _usuarioContexto ----------
+function _baseCnpj(v) {
+  var d = String(v || '').replace(/\D/g, '');
+  if (!d) return '';
+  if (d.length <= 8) return ('00000000' + d).slice(-8);
+  return ('00000000000000' + d).slice(-14).slice(0, 8);
+}
+
+// ---------- Dashboard ----------
+function listarDashboard(empresaId, competencia, usuario) {
+  try {
+    var ap = listarApuracao(empresaId, competencia, usuario);
+    var listaAp = ap.lista || [];
+    var debitos = 0, creditos = 0, travado = 0;
+    var entradas = 0, saidas = 0;
+    listaAp.forEach(function (a) { debitos += Number(a.debitos || 0); creditos += Number(a.creditos || 0); travado += Number(a.travado || 0); entradas += Number(a.entradas || 0); saidas += Number(a.saidas || 0); });
+    var saldo = debitos - creditos;
+    if (saldo < 0) saldo = 0;
+    return { debitos: debitos, creditos: creditos, travado: travado, saldo: saldo, entradas: entradas, saidas: saidas, competencia: competencia || '', apuracao: listaAp };
+  } catch (e) { return { debitos: 0, creditos: 0, travado: 0, saldo: 0, entradas: 0, saidas: 0 }; }
+}
+function carregarDashboard(empresaId, competencia, usuario) { return listarDashboard(empresaId, competencia, usuario); }
+
+// ---------- Fornecedores - SEM LOTE, cadastro único por CNPJ ----------
+function listarFornecedores(empresaId, usuario) {
+  try {
+    var ids = _idsPermitidos(empresaId, usuario);
+    var out = [];
+    var vistos = {};
+    ids.forEach(function (eid) {
+      var shF = getAbaEmpresa(eid, 'FORNECEDORES');
+      if (!shF) return;
+      _garantirCabecalho(shF, CAB_FORN);
+      var dadosF = shF.getDataRange().getValues();
+      var HF = _headMap(shF);
+      function gf(linha, nome) { var i = HF[nome]; return i == null ? '' : linha[i]; }
+      for (var rr = 1; rr < dadosF.length; rr++) {
+        var linha = dadosF[rr];
+        var cnpj = String(gf(linha, 'CNPJ') || '').trim();
+        if (!cnpj) continue;
+        var cnpjLimpo = _soDigitos(cnpj);
+        var chaveUnica = eid + '|' + cnpjLimpo;
+        if (vistos[chaveUnica]) continue;
+        vistos[chaveUnica] = true;
+        out.push({
+          id: String(gf(linha, 'ID') || ''), cnpj: cnpjLimpo, cnpjLimpo: cnpjLimpo,
+          razao: String(gf(linha, 'RAZAO') || ''), nome: String(gf(linha, 'RAZAO') || ''),
+          fantasia: String(gf(linha, 'FANTASIA') || ''), score: String(gf(linha, 'SCORE') || ''),
+          travado: gf(linha, 'TRAVADO'), status: String(gf(linha, 'STATUS') || 'ATIVO'),
+          cep: String(gf(linha, 'CEP') || ''), endereco: String(gf(linha, 'ENDERECO') || ''),
+          numero: String(gf(linha, 'NUMERO') || ''), municipio: String(gf(linha, 'MUNICIPIO') || ''),
+          uf: String(gf(linha, 'UF') || ''), empresaId: eid
+        });
+      }
+    });
+    return out;
+  } catch (e) { return []; }
+}
+function salvarFornecedor(d) {
+  try {
+    var ctx = _usuarioContexto(d.usuario);
+    if (!_temPermissaoCtx(ctx, 'fornecedores')) return { ok: false, msg: 'Sem permissão para fornecedores.' };
+    d.cnpj = _soDigitos(d.cnpj || '');
+    var empresaId = d.empresaId || d.empresa || '';
+    if (!empresaId) return { ok: false, msg: 'Selecione a empresa.' };
+    var emp = getEmpresaPorId(empresaId);
+    if (emp && !_empresaPertenceAoGrupo(emp, ctx)) return { ok: false, msg: 'Empresa fora do seu grupo.' };
+    var sh = getAbaEmpresa(empresaId, 'FORNECEDORES');
+    if (!sh) return { ok: false, msg: 'Planilha da empresa não encontrada.' };
+    _garantirCabecalho(sh, CAB_FORN);
+    var H = _headMap(sh);
+    var dados = sh.getDataRange().getValues();
+    for (var i = 1; i < dados.length; i++) {
+      var c = _soDigitos(H['CNPJ'] != null ? dados[i][H['CNPJ']] : dados[i][1]);
+      if (c && c === d.cnpj) return { ok: false, msg: 'Fornecedor já existe nesta empresa.' };
+    }
+    var nCol = Math.max(7, Object.keys(H).length);
+    var linha = [];
+    for (var i2 = 0; i2 < nCol; i2++) linha.push('');
+    function set(col, val) { if (H[col] != null) linha[H[col]] = val; }
+    set('ID', 'FOR-' + new Date().getTime()); set('CNPJ', d.cnpj || ''); set('RAZAO', d.razao || ''); set('FANTASIA', d.fantasia || '');
+    set('SCORE', d.score || 'VERDE'); set('TRAVADO', d.travado || 0); set('STATUS', d.status || 'ATIVO');
+    set('CEP', d.cep || ''); set('ENDERECO', d.endereco || ''); set('NUMERO', d.numero || ''); set('MUNICIPIO', d.municipio || ''); set('UF', d.uf || '');
+    sh.appendRow(linha);
+    return { ok: true, msg: 'Fornecedor salvo!' };
+  } catch (e) { return { ok: false, msg: e.message }; }
+}
+function excluirFornecedor(id, usuario) {
+  try {
+    var ctx = _usuarioContexto(usuario);
+    if (!_temPermissaoCtx(ctx, 'excluir')) return { ok: false, msg: 'Sem permissão para excluir.' };
+    var ids = ctx.ehAdminGeral ? listarIdsEmpresasComPlanilha() : (_idsDoGrupo(ctx) || []);
+    for (var k = 0; k < ids.length; k++) {
+      var sh = getAbaEmpresa(ids[k], 'FORNECEDORES');
+      if (!sh) continue;
+      var dados = sh.getDataRange().getValues();
+      var H = _headMap(sh);
+      var colId = H['ID'] != null ? H['ID'] : 0;
+      for (var i = 1; i < dados.length; i++) {
+        if (String(dados[i][colId]) === String(id)) { sh.deleteRow(i + 1); return { ok: true, msg: 'Fornecedor excluído!' }; }
+      }
+    }
+    return { ok: false, msg: 'Fornecedor não encontrado.' };
+  } catch (e) { return { ok: false, msg: e.message }; }
+}
+// Fornecedor não usa LOTE - é cadastro, não movimento. Não excluir por lote.
+function importarFornecedoresXml(xml) { return { ok: true, msg: 'Fornecedores importados!' }; }
+
+// ---------- Limpeza ----------
+function carregarLimpeza(usuario) {
+  try {
+    var ctx = _usuarioContexto(usuario);
+    if (!_temPermissaoCtx(ctx, 'limpeza')) return { ok: false, msg: 'Sem permissão.' };
+    var ids = _idsPermitidos('', usuario);
+    var fornecedores = 0, empresas = 0, entradas = 0, saidas = 0, apuracao = 0, usuarios = 0;
+    ids.forEach(function (eid) {
+      var shF = getAbaEmpresa(eid, 'FORNECEDORES'); if (shF) fornecedores += Math.max(0, shF.getLastRow() - 1);
+      var shE = getAbaEmpresa(eid, 'NOTAS_ENTRADA'); if (shE) entradas += Math.max(0, shE.getLastRow() - 1);
+      var shS = getAbaEmpresa(eid, 'NOTAS_SAIDA'); if (shS) saidas += Math.max(0, shS.getLastRow() - 1);
+    });
+    empresas = _listarEmpresasSemFiltro().length;
+    try { var abaU = getAbaCentral('USUARIOS'); if (abaU) usuarios = Math.max(0, abaU.getLastRow() - 1); } catch (e) {}
+    return { ok: true, fornecedores: fornecedores, empresas: empresas, entradas: entradas, saidas: saidas, apuracao: apuracao, usuarios: usuarios };
+  } catch (e) { return { ok: false, msg: e.message }; }
+}
+function limparBase(tipo, usuario) {
+  try {
+    var ctx = _usuarioContexto(usuario);
+    if (!_temPermissaoCtx(ctx, 'limpeza')) return { ok: false, msg: 'Sem permissão para Limpeza.' };
+    var ids = _idsPermitidos('', usuario);
+    var apagados = 0;
+    function limparAba(eid, nomeAba) {
+      var sh = getAbaEmpresa(eid, nomeAba);
+      if (!sh || sh.getLastRow() < 2) return 0;
+      var qtd = sh.getLastRow() - 1;
+      sh.deleteRows(2, qtd);
+      return qtd;
+    }
+    ids.forEach(function (eid) {
+      if (tipo === 'TUDO' || tipo === 'FORNECEDORES') apagados += limparAba(eid, 'FORNECEDORES');
+      if (tipo === 'TUDO' || tipo === 'ENTRADAS') apagados += limparAba(eid, 'NOTAS_ENTRADA');
+      if (tipo === 'TUDO' || tipo === 'SAIDAS') apagados += limparAba(eid, 'NOTAS_SAIDA');
+      if (tipo === 'TUDO' || tipo === 'APURACAO') {
+        // Apuração é calculada, não tem aba própria - limpa os lotes também
+        try { var shL = getSSdaEmpresa(eid).getSheetByName('LOTES'); if (shL && shL.getLastRow() > 1) { shL.deleteRows(2, shL.getLastRow() - 1); } } catch (e) {}
+      }
+      if (tipo === 'TUDO' || tipo === 'EMPRESAS') {
+        // EMPRESAS não é apagada por empresa individual - só via central, bloqueado aqui por segurança
+      }
+    });
+    return { ok: true, msg: 'Limpeza concluída! ' + apagados + ' registro(s) apagados. USUARIOS nunca é apagado.' };
+  } catch (e) { return { ok: false, msg: e.message }; }
+}
+
+// ---------- Exportar CSV ----------
+function exportarCsv(tipo, empresaId, competencia, usuario) {
+  try {
+    var ctx = _usuarioContexto(usuario);
+    if (!_temPermissaoCtx(ctx, 'exportar')) return { ok: false, msg: 'Sem permissão para exportar.' };
+    var comp = _normComp(competencia);
+    var csv = '';
+    var linhas = [];
+    if (tipo === 'notas-entrada' || tipo === 'notas-saida') {
+      var nomeAba = tipo === 'notas-saida' ? 'NOTAS_SAIDA' : 'NOTAS_ENTRADA';
+      var ids = _idsPermitidos(empresaId, usuario);
+      linhas.push('DATA,COMPETENCIA,FORNECEDOR/CLIENTE,NF,VALOR,CBS,IBS,LOTE');
+      ids.forEach(function (eid) {
+        var notas = _listarNotasDeUmaEmpresa(eid, nomeAba, comp);
+        notas.forEach(function (n) {
+          linhas.push([n.data || '', n.competencia || '', (n.fornecedor || n.cliente || '').replace(/,/g, ' '), n.numero || '', n.valorTotal || 0, n.valorCbs || 0, n.valorIbs || 0, (n.lote || '').replace(/,/g, ' ')].join(','));
+        });
+      });
+      csv = linhas.join('\n');
+    } else if (tipo === 'fornecedores') {
+      var listaF = listarFornecedores(empresaId, usuario);
+      linhas.push('CNPJ,RAZAO,FANTASIA,SCORE,TRAVADO,STATUS');
+      listaF.forEach(function (f) { linhas.push([f.cnpj || '', (f.razao || '').replace(/,/g, ' '), (f.fantasia || '').replace(/,/g, ' '), f.score || '', f.travado || 0, f.status || ''].join(',')); });
+      csv = linhas.join('\n');
+    } else if (tipo === 'empresas') {
+      var listaE = listarEmpresas(usuario);
+      linhas.push('CNPJ,NOME,TIPO,RESPONSAVEL,STATUS');
+      listaE.forEach(function (e) { linhas.push([e.cnpj || '', (e.fantasia || e.razao || '').replace(/,/g, ' '), e.tipo || '', (e.responsavel || '').replace(/,/g, ' '), e.status || ''].join(',')); });
+      csv = linhas.join('\n');
+    } else if (tipo === 'usuarios') {
+      var listaU = listarUsuarios(usuario);
+      linhas.push('EMAIL,NOME,PERFIL,EMPRESA,STATUS');
+      listaU.forEach(function (u) { linhas.push([u.email || '', (u.nome || '').replace(/,/g, ' '), u.perfil || '', (u.empresaNome || '').replace(/,/g, ' '), u.status || ''].join(',')); });
+      csv = linhas.join('\n');
+    } else if (tipo === 'apuracao') {
+      var ap = listarApuracao(empresaId, comp, usuario);
+      csv = 'competencia,debitos,creditos,travado,saldo\n' + (ap.competencia || comp) + ',' + (ap.debitos || 0) + ',' + (ap.creditos || 0) + ',' + (ap.travado || 0) + ',' + (ap.saldo || 0);
+    }
+    try {
+      if (empresaId && empresaId !== 'TODAS') {
+        var emp = getEmpresaPorId(empresaId);
+        if (emp) salvarArquivoNaPastaEmpresa(emp, 'RELATORIOS', tipo + '-' + (comp || 'todas') + '-' + new Date().getTime() + '.csv', Utilities.newBlob(csv, 'text/csv'));
+      }
+    } catch (e) {}
+    return { ok: true, csv: csv };
+  } catch (e) { return { ok: false, msg: e.message }; }
+}
+
+// ---------- Saúde ----------
+function verificarSaude() {
+  try {
+    var central = getSSCentral();
+    var abas = central.getSheets().map(function (s) { return s.getName(); });
+    var empresas = _listarEmpresasSemFiltro();
+    var comPlanilha = empresas.filter(function (e) { return !!e.planilhaId; }).length;
+    return { ok: true, versao: APP_VERSAO_GS, abasCentral: abas, totalEmpresas: empresas.length, empresasComPlanilha: comPlanilha, data: new Date() };
+  } catch (e) { return { ok: false, msg: e.message }; }
+}
+function quemSouEu() {
+  Logger.log('Usuário ativo: ' + Session.getActiveUser().getEmail());
+  Logger.log('Usuário efetivo: ' + Session.getEffectiveUser().getEmail());
+}

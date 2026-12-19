@@ -1,0 +1,1273 @@
+<script>
+// ==================================================
+// GESASSISTIDA - Scripts.html - v1.8.5
+// CORRIGIDO: fechamentos HTML escapados como <\/div>
+// para nao quebrar o document.write do Google
+// Sem barra-aspas, sem aspas aninhadas
+// LOTE + Permissao Admin Empresa + Logo Empresa
+// ==================================================
+var APP_VERSAO = 'v1.8.5';
+var usuarioLogado = null;
+var visualizarNotaAtual = null;
+var visualizarNotaTipo = '';
+var TODAS_PERMISSOES = ['dashboard','apuracao','entrada','saida','fornecedores','empresas','usuarios','limpeza','exportar','excluir','saude'];
+function getEl(id) { return document.getElementById(id); }
+function getVal(id) { var el = getEl(id); return el ? el.value : ''; }
+function setVal(id, v) { var el = getEl(id); if (el) el.value = v; }
+function setHtml(id, html) { var el = getEl(id); if (el) el.innerHTML = html; }
+function setTxt(id, txt) { var el = getEl(id); if (el) el.textContent = txt; }
+function fecharSeFora(e) {
+  if (!e) return;
+  if (e.target !== e.currentTarget) return;
+  var m = e.currentTarget;
+  if (!m) return;
+  if (m.id === 'modal-excluir-bonito') { fecharModalExcluir(); return; }
+  if (m.id === 'modal-sucesso-bonito' || m.id === 'modal-aviso-cnpj' || m.id === 'modal-visualizar-nota') { m.remove(); return; }
+  m.classList.add('hidden');
+}
+function fecharAvisoCnpj() { var m = getEl('modal-aviso-cnpj'); if (m) m.remove(); }
+function fecharVisualizarNota() { var m = getEl('modal-visualizar-nota'); if (m) m.remove(); }
+function editarNotaDoVisualizar() {
+  var id = visualizarNotaAtual;
+  var tipo = visualizarNotaTipo;
+  fecharVisualizarNota();
+  if (!id) return;
+  if (tipo === 'SAIDA') editarNotaSaida(id);
+  if (tipo === 'ENTRADA') editarNotaEntrada(id);
+}
+function fmtBRL(v) { return (Number(v || 0)).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
+function fmtNum(v) { return (Number(v || 0)).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function fmtComp(v) {
+  if (!v) return '-';
+  var d = new Date(v);
+  if (!isNaN(d.getTime())) return ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear();
+  return String(v);
+}
+function fmtData(v) {
+  if (!v) return '-';
+  var d = new Date(v);
+  if (!isNaN(d.getTime())) return d.toLocaleDateString('pt-BR');
+  return String(v);
+}
+function fmtCNPJ(v) {
+  if (!v) return '-';
+  var d = String(v).replace(/\D/g, '');
+  if (!d) return '-';
+  d = d.padStart(14, '0');
+  return d.slice(0, 2) + '.' + d.slice(2, 5) + '.' + d.slice(5, 8) + '/' + d.slice(8, 12) + '-' + d.slice(12, 14);
+}
+function soDigitosCNPJ(v) { return String(v || '').replace(/\D/g, ''); }
+function corScore(score) {
+  var s = String(score || '').toUpperCase();
+  if (s === 'VERDE') return '#22c55e';
+  if (s === 'AMARELO') return '#eab308';
+  if (s === 'VERMELHO') return '#ef4444';
+  return '#94a3b8';
+}
+function htmlScore(score) {
+  var s = String(score || '-').toUpperCase();
+  return '<span style="display:inline-flex;align-items:center;gap:6px"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:' + corScore(s) + '"><\/span>' + s + '<\/span>';
+}
+function htmlDot(score) { return '<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:' + corScore(score) + ';flex-shrink:0"><\/span>'; }
+function aliquotasReforma(competencia) {
+  var ano = 2026;
+  if (competencia) { var p = String(competencia).split('/'); ano = Number(p[1] || p[0] || 2026); }
+  if (ano <= 2026) return { cbs: 0.9, ibs: 0.1, obs: '2026 - Teste: CBS 0,9% + IBS 0,1%.' };
+  if (ano <= 2028) return { cbs: 10.4, ibs: 0.1, obs: '2027/2028 - CBS 10,4% + IBS 0,1%.' };
+  return { cbs: 10.5, ibs: 0.1, obs: '2029+ - CBS plena.' };
+}
+function calcReforma(base, competencia) {
+  var b = Number(base || 0);
+  var al = aliquotasReforma(competencia);
+  return { base: b, aliquotaCbs: al.cbs, aliquotaIbs: al.ibs, valorCbs: (b * al.cbs) / 100, valorIbs: (b * al.ibs) / 100, total: (b * (al.cbs + al.ibs)) / 100, obs: al.obs };
+}
+function valorIbsNota(n) {
+  if (n.valorIbs != null && n.valorIbs !== '') return Number(n.valorIbs);
+  if (n.ibs != null && n.ibs !== '') return Number(n.ibs);
+  var base = Number(n.base != null ? n.base : (n.valorTotal != null ? n.valorTotal : n.valor || 0));
+  return (base * aliquotasReforma(n.competencia).ibs) / 100;
+}
+function ehAdminGeral() { return !!(usuarioLogado && usuarioLogado.ehAdminGeral); }
+function temPermissao(perm) {
+  if (ehAdminGeral()) return true;
+  if (!usuarioLogado || !usuarioLogado.permissoes) return false;
+  return usuarioLogado.permissoes.indexOf(perm) >= 0;
+}
+function aplicarPermissoes() {
+  if (!usuarioLogado) return;
+  setTxt('perfil-top', usuarioLogado.perfilLabel || usuarioLogado.perfil || '');
+  atualizarLabelEmpresaAtual();
+  document.querySelectorAll('[data-perm]').forEach(function (el) {
+    var p = el.getAttribute('data-perm');
+    if (p === 'saude' && !ehAdminGeral()) { el.style.display = 'none'; return; }
+    el.style.display = temPermissao(p) ? '' : 'none';
+  });
+  document.querySelectorAll('[data-perm-btn]').forEach(function (el) { el.style.display = temPermissao(el.getAttribute('data-perm-btn')) ? '' : 'none'; });
+  if (!temPermissao('dashboard')) { var d = getEl('tela-dashboard'); if (d && !d.classList.contains('hidden')) mostrarTela('apuracao', null); }
+}
+function mostrarTela(tela, btn) {
+  var mapaPerm = { dashboard: 'dashboard', apuracao: 'apuracao', 'notas-entrada': 'entrada', 'notas-saida': 'saida', empresa: 'empresas', fornecedores: 'fornecedores', usuarios: 'usuarios', limpeza: 'limpeza', saude: 'saude' };
+  if (mapaPerm[tela] && !temPermissao(mapaPerm[tela])) { alert('Você não tem permissão para esta tela.'); return; }
+  document.querySelectorAll('.tela').forEach(function (s) { s.classList.add('hidden'); });
+  var alvo = getEl('tela-' + tela);
+  if (alvo) alvo.classList.remove('hidden');
+  document.querySelectorAll('.submenu-item-novo').forEach(function (b) { b.classList.remove('active'); });
+  if (btn) btn.classList.add('active');
+  if (tela === 'dashboard') carregarDashboard();
+  if (tela === 'notas-entrada') carregarNotasEntrada();
+  if (tela === 'notas-saida') carregarNotasSaida();
+  if (tela === 'apuracao') carregarApuracao();
+  if (tela === 'empresa') carregarEmpresas();
+  if (tela === 'fornecedores') carregarFornecedores();
+  if (tela === 'usuarios') carregarUsuarios();
+  if (tela === 'limpeza') carregarLimpeza();
+  if (tela === 'saude') verificarSaude();
+}
+function toggleGrupoMenu(id, btn) {
+  var sub = getEl('submenu-' + id);
+  if (!sub) return;
+  var aberto = sub.classList.contains('aberto');
+  document.querySelectorAll('.submenu-novo').forEach(function (s) { s.classList.remove('aberto'); });
+  if (!aberto) sub.classList.add('aberto');
+}
+function onBusca(inputId, limparId, fn) {
+  var b = getEl(limparId);
+  if (b) b.classList.toggle('hidden', !getVal(inputId));
+  if (typeof fn === 'function') fn();
+}
+function limparBusca(inputId, limparId, fn) {
+  setVal(inputId, '');
+  var b = getEl(limparId);
+  if (b) b.classList.add('hidden');
+  if (typeof fn === 'function') fn();
+}
+function abrirModal(id) { var m = getEl(id); if (m) m.classList.remove('hidden'); }
+function fecharModal(id) { var m = getEl(id); if (m) m.classList.add('hidden'); }
+var ordenacao = { notasEntrada: { campo: '', direcao: 1 }, notasSaida: { campo: '', direcao: 1 }, apuracao: { campo: '', direcao: 1 }, empresas: { campo: '', direcao: 1 }, usuarios: { campo: '', direcao: 1 }, fornecedores: { campo: '', direcao: 1 } };
+function compararOrdenacao(a, b, dir) {
+  if (a < b) return -1 * dir;
+  if (a > b) return 1 * dir;
+  return 0;
+}
+function valorOrdenacao(v) {
+  if (v == null) return '';
+  if (typeof v === 'number') return v;
+  var n = Number(String(v).replace('R$', '').replace(/\./g, '').replace(',', '.').trim());
+  if (!isNaN(n) && String(v).match(/[0-9]/)) return n;
+  return String(v).toLowerCase();
+}
+function ordenarPor(tipo, campo) {
+  var est = ordenacao[tipo];
+  if (!est) return;
+  if (est.campo === campo) est.direcao = est.direcao * -1; else { est.campo = campo; est.direcao = 1; }
+  if (tipo === 'notasEntrada') renderNotasEntrada();
+  if (tipo === 'notasSaida') renderNotasSaida();
+  if (tipo === 'apuracao') renderApuracao();
+  if (tipo === 'usuarios') renderUsuarios();
+  if (tipo === 'fornecedores') renderFornecedores();
+}
+function ordenarEmpresas(campo) {
+  var est = ordenacao.empresas;
+  if (est.campo === campo) est.direcao = est.direcao * -1; else { est.campo = campo; est.direcao = 1; }
+  renderEmpresas();
+}
+function menu3Pontinhos(itens) {
+  var idMenu = 'menu-' + Math.random().toString(36).slice(2, 8);
+  var html = '<div class="menu-acao" style="position:relative;display:inline-block"><button onclick="toggleMenuAcao(event,\'' + idMenu + '\')" style="border:1px solid #e2e8f0;background:#fff;border-radius:8px;padding:6px 10px;cursor:pointer">⋮<\/button>';
+  html += '<div id="' + idMenu + '" class="menu-acao-dropdown hidden" style="position:absolute;right:0;top:100%;z-index:50;background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.15);min-width:160px;padding:6px">';
+  itens.forEach(function (it) {
+    html += '<button onclick="' + it.acao + '(\'' + it.id + '\')" style="display:block;width:100%;text-align:left;border:none;background:transparent;padding:8px 10px;cursor:pointer;border-radius:8px;color:' + (it.perigo ? '#dc2626' : '#0f172a') + ';font-weight:' + (it.perigo ? '700' : '500') + '">' + it.label + '<\/button>';
+  });
+  html += '<\/div><\/div>';
+  return html;
+}
+function toggleMenuAcao(e, id) {
+  e.stopPropagation();
+  document.querySelectorAll('.menu-acao-dropdown').forEach(function (m) { if (m.id !== id) m.classList.add('hidden'); });
+  var m = getEl(id);
+  if (m) m.classList.toggle('hidden');
+}
+var excluirCallbackAtual = null;
+function abrirModalExcluir(titulo, nome, detalhe, aviso, callback) {
+  var antigo = getEl('modal-excluir-bonito');
+  if (antigo) antigo.remove();
+  var html = '<div id="modal-excluir-bonito" onclick="fecharSeFora(event)" style="position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px"><div style="background:#fff;border-radius:16px;width:100%;max-width:440px;padding:24px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.25)"><div style="font-size:40px">🗑️<\/div><div style="font-size:18px;font-weight:800;color:#0f172a;margin-top:8px">' + titulo + '<\/div><div style="font-size:15px;font-weight:700;margin-top:8px">' + nome + '<\/div><div style="font-size:13px;color:#64748b;margin-top:6px">' + detalhe + '<\/div><p style="font-size:13px;color:#dc2626;font-weight:600;margin-top:10px">' + aviso + '<\/p><div style="display:flex;gap:10px;margin-top:16px"><button onclick="fecharModalExcluir()" style="flex:1;border:1px solid #e2e8f0;background:#fff;padding:12px;border-radius:10px;font-weight:700;cursor:pointer">Cancelar<\/button><button onclick="confirmarModalExcluir()" style="flex:1;border:none;background:#dc2626;color:#fff;padding:12px;border-radius:10px;font-weight:700;cursor:pointer">Excluir<\/button><\/div><\/div><\/div>';
+  document.body.insertAdjacentHTML('beforeend', html);
+  excluirCallbackAtual = callback;
+}
+function fecharModalExcluir() { var m = getEl('modal-excluir-bonito'); if (m) m.remove(); excluirCallbackAtual = null; }
+function confirmarModalExcluir() { var cb = excluirCallbackAtual; fecharModalExcluir(); if (cb) cb(); }
+function mostrarModalSucesso(titulo, msg) {
+  var antigo = getEl('modal-sucesso-bonito');
+  if (antigo) antigo.remove();
+  var html = '<div id="modal-sucesso-bonito" onclick="fecharSeFora(event)" style="position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px"><div style="background:#fff;border-radius:16px;width:100%;max-width:420px;padding:24px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.25)"><div style="font-size:40px">✅<\/div><div style="font-size:18px;font-weight:800;margin-top:8px">' + titulo + '<\/div><p style="font-size:14px;color:#475569;margin-top:8px">' + msg + '<\/p><button onclick="fecharSeFora({target:getEl(\'modal-sucesso-bonito\'),currentTarget:getEl(\'modal-sucesso-bonito\')})" style="width:100%;margin-top:14px;border:none;background:#16a34a;color:#fff;padding:12px;border-radius:10px;font-weight:700;cursor:pointer">OK<\/button><\/div><\/div>';
+  document.body.insertAdjacentHTML('beforeend', html);
+}
+function mostrarAvisoCnpjBonito(msg, tipo, qtd) {
+  var antigo = getEl('modal-aviso-cnpj');
+  if (antigo) antigo.remove();
+  var html = '<div id="modal-aviso-cnpj" onclick="fecharSeFora(event)" style="position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px"><div style="background:#fff;border-radius:16px;width:100%;max-width:440px;padding:24px;text-align:center"><div style="font-size:40px">⚠️<\/div><div style="font-size:18px;font-weight:800;margin-top:8px">Atenção<\/div><p style="font-size:14px;color:#475569;margin-top:8px">' + msg + '<\/p><button onclick="fecharAvisoCnpj()" style="width:100%;margin-top:14px;border:none;background:#0f172a;color:#fff;padding:12px;border-radius:10px;font-weight:700;cursor:pointer">Entendi<\/button><\/div><\/div>';
+  document.body.insertAdjacentHTML('beforeend', html);
+}
+function limparMsgImportacao(msg) { return String(msg || '').replace(/<[^>]*>/g, ''); }
+// ---------- Login ----------
+function fazerLogin() {
+  var email = (getVal('login-email') || '').trim().toLowerCase();
+  var senha = (getVal('login-senha') || '').trim();
+  var btn = getEl('btn-login');
+  var txtOriginal = btn ? btn.innerHTML : 'Entrar →';
+  if (btn) { btn.innerHTML = 'Entrando...'; btn.disabled = true; }
+  setTxt('login-msg', '');
+  if (!email || !senha) {
+    setTxt('login-msg', 'Digite e-mail e senha.');
+    if (btn) { btn.innerHTML = txtOriginal; btn.disabled = false; }
+    return;
+  }
+  var jaRespondeu = false;
+  var trava = setTimeout(function () {
+    if (jaRespondeu) return;
+    jaRespondeu = true;
+    setTxt('login-msg', 'Demorou demais. Tente de novo.');
+    if (btn) { btn.innerHTML = txtOriginal; btn.disabled = false; }
+  }, 30000);
+  google.script.run
+    .withSuccessHandler(function (r) {
+      if (jaRespondeu) return;
+      jaRespondeu = true;
+      clearTimeout(trava);
+      if (btn) { btn.innerHTML = txtOriginal; btn.disabled = false; }
+      if (!r || !r.ok) { setTxt('login-msg', (r && r.msg) || 'E-mail ou senha inválidos.'); return; }
+      usuarioLogado = r.usuario;
+      getEl('tela-login').classList.add('hidden');
+      getEl('app-conteudo').classList.remove('hidden');
+      setTxt('nome-top', usuarioLogado.nome || usuarioLogado.email || 'Usuário');
+      setTxt('perfil-top', usuarioLogado.perfilLabel || usuarioLogado.perfil || '');
+      aplicarPermissoes();
+      carregarFiltroEmpresaCentral();
+      carregarDashboard();
+    })
+    .withFailureHandler(function (err) {
+      if (jaRespondeu) return;
+      jaRespondeu = true;
+      clearTimeout(trava);
+      if (btn) { btn.innerHTML = txtOriginal; btn.disabled = false; }
+      setTxt('login-msg', 'Erro: ' + err.message);
+    })
+    .login(email, senha);
+}
+function sair() {
+  usuarioLogado = null;
+  var app = getEl('app-conteudo');
+  if (app) app.classList.add('hidden');
+  var login = getEl('tela-login');
+  if (login) login.classList.remove('hidden');
+  setVal('login-email', ''); setVal('login-senha', ''); setTxt('login-msg', '');
+  setTxt('nome-top', ''); setTxt('perfil-top', '');
+  window.scrollTo(0, 0);
+}
+function abrirMeuPerfil() { setTxt('msg-usuario', 'Meu perfil - em ajuste'); }
+function abrirModalEsqueci() {
+  setVal('esqueci-email', getVal('login-email'));
+  setTxt('esqueci-msg', '');
+  var btn = getEl('btn-confirmar-esqueci');
+  if (btn) { btn.disabled = false; btn.textContent = 'Enviar nova senha →'; }
+  abrirModal('modal-esqueci');
+}
+function fecharModalEsqueci() { fecharModal('modal-esqueci'); }
+function confirmarEsqueciSenha() {
+  var email = (getVal('esqueci-email') || '').trim().toLowerCase();
+  var btn = getEl('btn-confirmar-esqueci');
+  if (!email || email.indexOf('@') < 0) { setTxt('esqueci-msg', 'Digite um e-mail válido.'); return; }
+  if (btn) { btn.disabled = true; btn.textContent = 'Enviando...'; }
+  setTxt('esqueci-msg', 'Enviando... aguarde.');
+  google.script.run
+    .withSuccessHandler(function (r) {
+      if (btn) { btn.disabled = false; btn.textContent = 'Enviar nova senha →'; }
+      setTxt('esqueci-msg', (r && r.msg) || 'Verifique seu e-mail.');
+      if (r && r.ok) {
+        setTimeout(function () {
+          fecharModalEsqueci();
+          setTxt('login-msg', 'Nova senha enviada para ' + email + '. Verifique seu e-mail.');
+        }, 1500);
+      }
+    })
+    .withFailureHandler(function (err) {
+      if (btn) { btn.disabled = false; btn.textContent = 'Enviar nova senha →'; }
+      setTxt('esqueci-msg', 'Erro: ' + err.message);
+    })
+    .esqueciSenha(email);
+}
+
+// ---------- Filtro Empresa Central ----------
+var cacheFiltroEmpresas = [];
+function atualizarLabelEmpresaAtual() {
+  var sel = getEl('filtro-empresa');
+  if (!sel) return;
+  var opt = sel.options[sel.selectedIndex];
+  var label = getEl('meu-grupo-empresa');
+  if (label) label.textContent = opt ? opt.text : '';
+}
+function carregarFiltroEmpresaCentral() {
+  google.script.run
+    .withSuccessHandler(function (res) {
+      var empresas = res.empresas || res || [];
+      cacheFiltroEmpresas = empresas;
+      var sel = getEl('filtro-empresa');
+      if (!sel) return;
+      var atual = sel.value;
+      var html = '';
+      if (ehAdminGeral()) html += '<option value="TODAS">Todas as Empresas<\/option>';
+      empresas.forEach(function (e) { var tipo = String(e.tipo || 'MATRIZ').toUpperCase(); var nome = e.fantasia || e.razao || e.nome || e.cnpj; html += '<option value="' + e.id + '">' + tipo + ' - ' + nome + ' - ' + fmtCNPJ(e.cnpj) + '<\/option>'; });
+      sel.innerHTML = html;
+      if (atual && sel.querySelector('option[value="' + atual + '"]')) sel.value = atual; else sel.selectedIndex = 0;
+      atualizarLabelEmpresaAtual();
+      carregarCompetencias();
+    })
+    .withFailureHandler(function (err) { setTxt('resumo', 'Erro filtro: ' + err.message); })
+    .listarEmpresasParaFiltro(usuarioLogado);
+}
+function onTrocarEmpresaGlobal() {
+  atualizarLabelEmpresaAtual();
+  carregarCompetencias(); carregarDashboard(); carregarApuracao();
+  var telaVisivel = document.querySelector('.tela:not(.hidden)');
+  var idTela = telaVisivel ? telaVisivel.id : '';
+  if (idTela === 'tela-empresa') carregarEmpresas();
+  if (idTela === 'tela-fornecedores') carregarFornecedores();
+  if (idTela === 'tela-notas-entrada') carregarNotasEntrada();
+  if (idTela === 'tela-notas-saida') carregarNotasSaida();
+}
+function getEmpresaAtual() { return getVal('filtro-empresa') || (ehAdminGeral() ? 'TODAS' : ''); }
+function getCompetenciaAtual() { return getVal('competencia') || ''; }
+function carregarCompetencias() {
+  google.script.run
+    .withSuccessHandler(function (lista) {
+      var sel = getEl('competencia');
+      if (!sel) return;
+      var atual = sel.value;
+      var html = '';
+      (lista || []).forEach(function (c) { html += '<option value="' + c + '">' + c + '<\/option>'; });
+      if (!html) html = '<option value="">Sem competência<\/option>';
+      sel.innerHTML = html;
+      if (atual && sel.querySelector('option[value="' + atual + '"]')) sel.value = atual;
+      carregarDashboard();
+    })
+    .listarCompetencias(getEmpresaAtual(), usuarioLogado);
+}
+
+// ---------- Dashboard ----------
+function carregarDashboard() {
+  if (!temPermissao('dashboard')) return;
+  setTxt('resumo', 'Carregando...');
+  google.script.run
+    .withSuccessHandler(function (r) {
+      if (!r) return;
+      setTxt('c-debitos', fmtBRL(r.debitos || 0));
+      setTxt('c-creditos', fmtBRL(r.creditos || 0));
+      setTxt('c-travado', fmtBRL(r.travado || 0));
+      setTxt('c-saldo', fmtBRL(r.saldo || 0));
+      setTxt('resumo-comp', getCompetenciaAtual() || '-');
+      setTxt('resumo-empresa', getEl('meu-grupo-empresa') ? getEl('meu-grupo-empresa').textContent : '-');
+      setTxt('resumo', 'Entradas: ' + (r.entradas || 0) + ' | Saídas: ' + (r.saidas || 0) + ' | Débitos CBS+IBS: ' + fmtBRL(r.debitos || 0) + ' | Créditos: ' + fmtBRL(r.creditos || 0) + ' | Travado: ' + fmtBRL(r.travado || 0));
+      carregarFornecedoresDashboard();
+    })
+    .listarDashboard(getEmpresaAtual(), getCompetenciaAtual(), usuarioLogado);
+}
+function carregarFornecedoresDashboard() {
+  google.script.run
+    .withSuccessHandler(function (lista) {
+      var totalEl = getEl('total-dashboard-fornecedores');
+      if (totalEl) totalEl.textContent = (lista || []).length + ' de ' + (lista || []).length + ' registro(s)';
+      var wrap = getEl('lista-fornecedores');
+      if (!wrap) return;
+      if (!lista || !lista.length) { wrap.innerHTML = '<p style="color:#64748b;font-size:13px">Nenhum fornecedor.</p>'; return; }
+      wrap.innerHTML = lista.slice(0, 10).map(function (f) {
+        return '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #f1f5f9"><div><b>' + (f.fantasia || f.razao || '-') + '<\/b><div style="font-size:12px;color:#64748b">' + fmtCNPJ(f.cnpj) + '<\/div><\/div><div>' + htmlScore(f.score) + '<\/div><\/div>';
+      }).join('');
+    })
+    .listarFornecedores(getEmpresaAtual(), usuarioLogado);
+}
+
+// ---------- Apuração ----------
+var cacheApuracao = [];
+function carregarApuracao() {
+  if (!temPermissao('apuracao')) return;
+  google.script.run
+    .withSuccessHandler(function (r) {
+      var lista = (r && r.lista) || r || [];
+      cacheApuracao = lista;
+      var debitos = 0, creditos = 0, travado = 0, entradas = 0, saidas = 0;
+      lista.forEach(function (a) { debitos += Number(a.debitos || 0); creditos += Number(a.creditos || 0); travado += Number(a.travado || 0); entradas += Number(a.entradas || 0); saidas += Number(a.saidas || 0); });
+      var saldo = debitos - creditos; if (saldo < 0) saldo = 0;
+      setTxt('ap-debitos', fmtBRL(debitos)); setTxt('ap-creditos', fmtBRL(creditos)); setTxt('ap-travado', fmtBRL(travado)); setTxt('ap-saldo', fmtBRL(saldo));
+      setTxt('ap-qtd-e', entradas); setTxt('ap-qtd-s', saidas);
+      setTxt('apuracao-comp', getCompetenciaAtual() || '-'); setTxt('apuracao-empresa', getEl('meu-grupo-empresa') ? getEl('meu-grupo-empresa').textContent : '-');
+      var comp = getCompetenciaAtual();
+      var venc = '-';
+      if (comp) { var p = comp.split('/'); var mes = Number(p[0]); var ano = Number(p[1]); var d = new Date(ano, mes, 20); venc = d.toLocaleDateString('pt-BR'); }
+      setTxt('ap-vencimento', venc);
+      renderApuracao();
+    })
+    .listarApuracao(getEmpresaAtual(), getCompetenciaAtual(), usuarioLogado);
+}
+function renderApuracao() {
+  var lista = cacheApuracao.slice();
+  var estado = ordenacao.apuracao;
+  if (estado.campo) {
+    lista.sort(function (a, b) {
+      var va = a[estado.campo], vb = b[estado.campo];
+      return compararOrdenacao(valorOrdenacao(va), valorOrdenacao(vb), estado.direcao);
+    });
+  }
+  if (!lista.length) { setHtml('grid-apuracao', '<tr><td colspan="7">Nenhuma apuração.</td><\/tr>'); return; }
+  setHtml('grid-apuracao', lista.map(function (a) {
+    var saldo = Number(a.debitos || 0) - Number(a.creditos || 0); if (saldo < 0) saldo = 0;
+    var comp = a.competencia || '';
+    var venc = '-';
+    if (comp) { var p = comp.split('/'); venc = new Date(Number(p[1]), Number(p[0]), 20).toLocaleDateString('pt-BR'); }
+    return '<tr><td>' + comp + '<\/td><td>' + fmtBRL(a.debitos || 0) + '<\/td><td>' + fmtBRL(a.creditos || 0) + '<\/td><td>' + fmtBRL(a.travado || 0) + '<\/td><td><b>' + fmtBRL(saldo) + '<\/b><\/td><td>' + venc + '<\/td><td>' + (saldo > 0 ? 'A PAGAR' : 'SEM SALDO') + '<\/td><\/tr>';
+  }).join(''));
+}
+function imprimirApuracao() {
+  if (!temPermissao('exportar')) { alert('Sem permissão para imprimir / exportar.'); return; }
+  window.print();
+}
+// ---------- Notas Entrada / Saída + LOTE ----------
+var cacheNotasEntrada = [];
+var cacheNotasSaida = [];
+function carregarNotasEntrada() {
+  if (!temPermissao('entrada')) return;
+  google.script.run
+    .withSuccessHandler(function (lista) { cacheNotasEntrada = lista || []; renderNotasEntrada(); carregarLotesFiltro('ENTRADA'); })
+    .listarNotasEntrada(getEmpresaAtual(), getCompetenciaAtual(), usuarioLogado);
+}
+function carregarNotasSaida() {
+  if (!temPermissao('saida')) return;
+  google.script.run
+    .withSuccessHandler(function (lista) { cacheNotasSaida = lista || []; renderNotasSaida(); carregarLotesFiltro('SAIDA'); })
+    .listarNotasSaida(getEmpresaAtual(), getCompetenciaAtual(), usuarioLogado);
+}
+function renderNotasEntrada() {
+  var busca = (getVal('pesquisa-nota-entrada') || '').toLowerCase();
+  var filtroLote = getVal('filtro-lote-entrada') || '';
+  var lista = cacheNotasEntrada.slice().filter(function (n) {
+    if (filtroLote && String(n.lote || 'SEM LOTE') !== filtroLote) return false;
+    if (!busca) return true;
+    return ((n.fornecedor || n.fornecedorNome || '') + ' ' + (n.numero || n.nf || '') + ' ' + (n.chave || '') + ' ' + (n.lote || '')).toLowerCase().includes(busca);
+  });
+  var estado = ordenacao.notasEntrada;
+  if (estado.campo) {
+    lista.sort(function (a, b) {
+      var va = '', vb = '';
+      if (estado.campo === 'data') { va = String(a.data || a.dataEmissao || ''); vb = String(b.data || b.dataEmissao || ''); }
+      if (estado.campo === 'competencia') { va = String(a.competencia || ''); vb = String(b.competencia || ''); }
+      if (estado.campo === 'fornecedorNome') { va = String(a.fornecedor || a.fornecedorNome || ''); vb = String(b.fornecedor || b.fornecedorNome || ''); }
+      if (estado.campo === 'numeroNf') { va = String(a.numero || a.nf || ''); vb = String(b.numero || b.nf || ''); }
+      if (estado.campo === 'valorTotal') { va = Number(a.valorTotal || a.valor || 0); vb = Number(b.valorTotal || b.valor || 0); }
+      if (estado.campo === 'valorCbs') { va = Number(a.valorCbs || a.cbs || 0); vb = Number(b.valorCbs || b.cbs || 0); }
+      if (estado.campo === 'valorIbs') { va = Number(a.valorIbs || a.ibs || 0); vb = Number(b.valorIbs || b.ibs || 0); }
+      return compararOrdenacao(valorOrdenacao(va), valorOrdenacao(vb), estado.direcao);
+    });
+  }
+  setTxt('total-notas-entrada', lista.length + ' de ' + cacheNotasEntrada.length + ' registro(s)');
+  if (!lista.length) { setHtml('grid-notas-entrada', '<tr><td colspan="8">Nenhuma nota.</td><\/tr>'); return; }
+  setHtml('grid-notas-entrada', lista.map(function (n) {
+    return '<tr><td>' + fmtData(n.data || n.dataEmissao) + '<\/td><td>' + (n.competencia || '-') + '<\/td><td>' + (n.fornecedor || n.fornecedorNome || '-') + '<br><small style="color:#64748b">Lote: ' + (n.lote || 'SEM LOTE') + '<\/small><\/td><td>' + (n.numero || n.nf || '-') + '<\/td><td style="text-align:right">' + fmtBRL(n.valorTotal || n.valor || 0) + '<\/td><td style="text-align:right">' + fmtBRL(n.valorCbs || n.cbs || 0) + '<\/td><td style="text-align:right">' + fmtBRL(n.valorIbs || n.ibs || 0) + '<\/td><td>'
+      + menu3Pontinhos([{ label: 'Visualizar', acao: 'visualizarNotaEntrada', id: n.id, perm: 'entrada' }, { label: 'Editar', acao: 'editarNotaEntrada', id: n.id, perm: 'entrada' }, { label: 'Excluir', acao: 'excluirNotaEntrada', id: n.id, perigo: true, perm: 'excluir' }])
+      + '<\/td><\/tr>';
+  }).join(''));
+}
+function renderNotasSaida() {
+  var busca = (getVal('pesquisa-nota-saida') || '').toLowerCase();
+  var filtroLote = getVal('filtro-lote-saida') || '';
+  var lista = cacheNotasSaida.slice().filter(function (n) {
+    if (filtroLote && String(n.lote || 'SEM LOTE') !== filtroLote) return false;
+    if (!busca) return true;
+    return ((n.cliente || n.fornecedor || '') + ' ' + (n.numero || n.nf || '') + ' ' + (n.chave || '') + ' ' + (n.lote || '')).toLowerCase().includes(busca);
+  });
+  var estado = ordenacao.notasSaida;
+  if (estado.campo) {
+    lista.sort(function (a, b) {
+      var va = '', vb = '';
+      if (estado.campo === 'data') { va = String(a.data || a.dataEmissao || ''); vb = String(b.data || b.dataEmissao || ''); }
+      if (estado.campo === 'competencia') { va = String(a.competencia || ''); vb = String(b.competencia || ''); }
+      if (estado.campo === 'cliente') { va = String(a.cliente || a.fornecedor || ''); vb = String(b.cliente || b.fornecedor || ''); }
+      if (estado.campo === 'numeroNf') { va = String(a.numero || a.nf || ''); vb = String(b.numero || b.nf || ''); }
+      if (estado.campo === 'valorTotal') { va = Number(a.valorTotal || a.valor || 0); vb = Number(b.valorTotal || b.valor || 0); }
+      if (estado.campo === 'valorCbs') { va = Number(a.valorCbs || a.cbs || 0); vb = Number(b.valorCbs || b.cbs || 0); }
+      if (estado.campo === 'valorIbs') { va = Number(a.valorIbs || a.ibs || 0); vb = Number(b.valorIbs || b.ibs || 0); }
+      return compararOrdenacao(valorOrdenacao(va), valorOrdenacao(vb), estado.direcao);
+    });
+  }
+  setTxt('total-notas-saida', lista.length + ' de ' + cacheNotasSaida.length + ' registro(s)');
+  if (!lista.length) { setHtml('grid-notas-saida', '<tr><td colspan="8">Nenhuma nota.</td><\/tr>'); return; }
+  setHtml('grid-notas-saida', lista.map(function (n) {
+    return '<tr><td>' + fmtData(n.data || n.dataEmissao) + '<\/td><td>' + (n.competencia || '-') + '<\/td><td>' + (n.cliente || n.fornecedor || '-') + '<br><small style="color:#64748b">Lote: ' + (n.lote || 'SEM LOTE') + '<\/small><\/td><td>' + (n.numero || n.nf || '-') + '<\/td><td style="text-align:right">' + fmtBRL(n.valorTotal || n.valor || 0) + '<\/td><td style="text-align:right">' + fmtBRL(n.valorCbs || n.cbs || 0) + '<\/td><td style="text-align:right">' + fmtBRL(n.valorIbs || n.ibs || 0) + '<\/td><td>'
+      + menu3Pontinhos([{ label: 'Visualizar', acao: 'visualizarNotaSaida', id: n.id, perm: 'saida' }, { label: 'Editar', acao: 'editarNotaSaida', id: n.id, perm: 'saida' }, { label: 'Excluir', acao: 'excluirNotaSaida', id: n.id, perigo: true, perm: 'excluir' }])
+      + '<\/td><\/tr>';
+  }).join(''));
+}
+function visualizarNotaEntrada(id) {
+  var n = cacheNotasEntrada.find(function (x) { return String(x.id) === String(id); });
+  if (!n) return;
+  visualizarNotaAtual = id; visualizarNotaTipo = 'ENTRADA';
+  mostrarVisualizarNota(n, 'ENTRADA');
+}
+function visualizarNotaSaida(id) {
+  var n = cacheNotasSaida.find(function (x) { return String(x.id) === String(id); });
+  if (!n) return;
+  visualizarNotaAtual = id; visualizarNotaTipo = 'SAIDA';
+  mostrarVisualizarNota(n, 'SAIDA');
+}
+function mostrarVisualizarNota(n, tipo) {
+  var antigo = getEl('modal-visualizar-nota');
+  if (antigo) antigo.remove();
+  var html = '<div id="modal-visualizar-nota" onclick="fecharSeFora(event)" style="position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px"><div style="background:#fff;border-radius:16px;width:100%;max-width:520px;padding:24px"><div style="font-size:18px;font-weight:800">Nota ' + tipo + ' - NF ' + (n.numero || n.nf || '-') + '<\/div><p style="font-size:13px;color:#64748b">Lote: <b>' + (n.lote || 'SEM LOTE') + '<\/b> | Competência: ' + (n.competencia || '-') + '<\/p><div style="font-size:14px;line-height:1.8"><b>' + (tipo === 'ENTRADA' ? 'Fornecedor' : 'Cliente') + ':</b> ' + (n.fornecedor || n.cliente || '-') + '<br><b>Data:</b> ' + fmtData(n.data || n.dataEmissao) + '<br><b>Valor Total:</b> ' + fmtBRL(n.valorTotal || n.valor || 0) + '<br><b>CBS:</b> ' + fmtBRL(n.valorCbs || n.cbs || 0) + ' | <b>IBS:</b> ' + fmtBRL(n.valorIbs || n.ibs || 0) + '<br><b>Chave:</b> <span style="font-size:12px">' + (n.chave || '-') + '<\/span><\/div><div style="display:flex;gap:10px;margin-top:16px"><button onclick="fecharVisualizarNota()" style="flex:1;border:1px solid #e2e8f0;background:#fff;padding:12px;border-radius:10px;font-weight:700;cursor:pointer">Fechar<\/button><button onclick="editarNotaDoVisualizar()" style="flex:1;border:none;background:#16a34a;color:#fff;padding:12px;border-radius:10px;font-weight:700;cursor:pointer">Editar<\/button><\/div><\/div><\/div>';
+  document.body.insertAdjacentHTML('beforeend', html);
+}
+function editarNotaEntrada(id) {
+  if (!temPermissao('entrada')) { alert('Sem permissão.'); return; }
+  var n = cacheNotasEntrada.find(function (x) { return String(x.id) === String(id); });
+  if (!n) return;
+  abrirModalNotaEntrada(n);
+}
+function editarNotaSaida(id) {
+  if (!temPermissao('saida')) { alert('Sem permissão.'); return; }
+  var n = cacheNotasSaida.find(function (x) { return String(x.id) === String(id); });
+  if (!n) return;
+  abrirModalNotaSaida(n);
+}
+function excluirNotaEntrada(id) {
+  if (!temPermissao('excluir')) { alert('Sem permissão para excluir.'); return; }
+  var n = cacheNotasEntrada.find(function (x) { return String(x.id) === String(id); });
+  var nome = n ? ('NF ' + (n.numero || n.nf || '-')) : 'Nota';
+  abrirModalExcluir('Excluir esta nota?', nome, 'Lote: ' + (n ? (n.lote || 'SEM LOTE') : '-'), 'A nota vai sair da apuração. Essa ação não pode ser desfeita.', function () {
+    google.script.run.withSuccessHandler(function (r) { if (r && !r.ok) { alert(r.msg || 'Sem permissão'); return; } carregarNotasEntrada(); carregarDashboard(); }).excluirNota(id, 'ENTRADA', usuarioLogado);
+  });
+}
+function excluirNotaSaida(id) {
+  if (!temPermissao('excluir')) { alert('Sem permissão para excluir.'); return; }
+  var n = cacheNotasSaida.find(function (x) { return String(x.id) === String(id); });
+  var nome = n ? ('NF ' + (n.numero || n.nf || '-')) : 'Nota';
+  abrirModalExcluir('Excluir esta nota?', nome, 'Lote: ' + (n ? (n.lote || 'SEM LOTE') : '-'), 'A nota vai sair da apuração. Essa ação não pode ser desfeita.', function () {
+    google.script.run.withSuccessHandler(function (r) { if (r && !r.ok) { alert(r.msg || 'Sem permissão'); return; } carregarNotasSaida(); carregarDashboard(); }).excluirNota(id, 'SAIDA', usuarioLogado);
+  });
+}
+var notaEntradaEditandoId = '';
+function novoNotaEntrada() {
+  if (!temPermissao('entrada')) { alert('Sem permissão.'); return; }
+  notaEntradaEditandoId = '';
+  setTxt('titulo-nota-entrada', 'Nova Nota Entrada');
+  carregarEmpresasParaSelectNota('ne-empresa');
+  setVal('ne-data', ''); setVal('ne-competencia', ''); setVal('ne-cnpj', ''); setVal('ne-fornecedor', '');
+  setVal('ne-chave', ''); setVal('ne-numero', ''); setVal('ne-valor', ''); setVal('ne-base', '');
+  setVal('ne-cbs', ''); setVal('ne-ibs', ''); setVal('ne-total-reforma', '');
+  setTxt('msg-nota-entrada', '');
+  abrirModal('modal-nota-entrada');
+}
+function abrirModalNotaEntrada(n) {
+  notaEntradaEditandoId = n.id;
+  setTxt('titulo-nota-entrada', 'Editar Nota Entrada');
+  carregarEmpresasParaSelectNota('ne-empresa', n.empresaId);
+  setVal('ne-data', (n.data || n.dataEmissao || '').slice(0, 10)); setVal('ne-competencia', n.competencia || '');
+  setVal('ne-cnpj', fmtCNPJ(n.cnpjEmitente || n.cnpj || '')); setVal('ne-fornecedor', n.fornecedor || n.fornecedorNome || '');
+  setVal('ne-chave', n.chave || ''); setVal('ne-numero', n.numero || n.nf || '');
+  setVal('ne-valor', n.valorTotal || n.valor || 0); setVal('ne-base', n.base || n.valorTotal || 0);
+  setVal('ne-cbs', n.valorCbs || n.cbs || 0); setVal('ne-ibs', n.valorIbs || n.ibs || 0);
+  setVal('ne-total-reforma', Number(n.valorCbs || 0) + Number(n.valorIbs || 0));
+  setTxt('msg-nota-entrada', 'Lote: ' + (n.lote || 'SEM LOTE'));
+  abrirModal('modal-nota-entrada');
+}
+function fecharNotaEntrada() { fecharModal('modal-nota-entrada'); notaEntradaEditandoId = ''; }
+function calcularCbsEntrada() {
+  var base = Number(getVal('ne-base') || getVal('ne-valor') || 0);
+  var comp = getVal('ne-competencia');
+  var calc = calcReforma(base, comp);
+  setVal('ne-cbs', calc.valorCbs.toFixed(2)); setVal('ne-ibs', calc.valorIbs.toFixed(2)); setVal('ne-total-reforma', calc.total.toFixed(2));
+}
+function salvarNotaEntradaFront() {
+  var d = { id: notaEntradaEditandoId, tipo: 'ENTRADA', empresaId: getVal('ne-empresa'), data: getVal('ne-data'), competencia: getVal('ne-competencia'), cnpjEmitente: soDigitosCNPJ(getVal('ne-cnpj')), fornecedor: getVal('ne-fornecedor'), chave: getVal('ne-chave'), numero: getVal('ne-numero'), valorTotal: getVal('ne-valor'), base: getVal('ne-base'), valorCbs: getVal('ne-cbs'), valorIbs: getVal('ne-ibs'), usuario: usuarioLogado };
+  if (!d.empresaId || d.empresaId === 'TODAS') { setTxt('msg-nota-entrada', 'Selecione a empresa.'); return; }
+  google.script.run.withSuccessHandler(function (r) { setTxt('msg-nota-entrada', r.msg || 'Salvo!'); if (r.ok) { fecharNotaEntrada(); carregarNotasEntrada(); carregarDashboard(); } }).salvarNota(d);
+}
+var notaSaidaEditandoId = '';
+function novoNotaSaida() {
+  if (!temPermissao('saida')) { alert('Sem permissão.'); return; }
+  notaSaidaEditandoId = '';
+  setTxt('titulo-nota-saida', 'Nova Nota Saída');
+  carregarEmpresasParaSelectNota('ns-empresa');
+  setVal('ns-data', ''); setVal('ns-competencia', ''); setVal('ns-cliente', ''); setVal('ns-cnpj', '');
+  setVal('ns-chave', ''); setVal('ns-numero', ''); setVal('ns-valor', ''); setVal('ns-base', '');
+  setVal('ns-cbs', ''); setVal('ns-ibs', ''); setVal('ns-total-reforma', '');
+  setTxt('msg-nota-saida', '');
+  abrirModal('modal-nota-saida');
+}
+function abrirModalNotaSaida(n) {
+  notaSaidaEditandoId = n.id;
+  setTxt('titulo-nota-saida', 'Editar Nota Saída');
+  carregarEmpresasParaSelectNota('ns-empresa', n.empresaId);
+  setVal('ns-data', (n.data || n.dataEmissao || '').slice(0, 10)); setVal('ns-competencia', n.competencia || '');
+  setVal('ns-cliente', n.cliente || n.fornecedor || ''); setVal('ns-cnpj', fmtCNPJ(n.cnpjDestinatario || n.cnpj || ''));
+  setVal('ns-chave', n.chave || ''); setVal('ns-numero', n.numero || n.nf || '');
+  setVal('ns-valor', n.valorTotal || n.valor || 0); setVal('ns-base', n.base || n.valorTotal || 0);
+  setVal('ns-cbs', n.valorCbs || n.cbs || 0); setVal('ns-ibs', n.valorIbs || n.ibs || 0);
+  setVal('ns-total-reforma', Number(n.valorCbs || 0) + Number(n.valorIbs || 0));
+  setTxt('msg-nota-saida', 'Lote: ' + (n.lote || 'SEM LOTE'));
+  abrirModal('modal-nota-saida');
+}
+function fecharNotaSaida() { fecharModal('modal-nota-saida'); notaSaidaEditandoId = ''; }
+function calcularCbsSaida() {
+  var base = Number(getVal('ns-base') || getVal('ns-valor') || 0);
+  var comp = getVal('ns-competencia');
+  var calc = calcReforma(base, comp);
+  setVal('ns-cbs', calc.valorCbs.toFixed(2)); setVal('ns-ibs', calc.valorIbs.toFixed(2)); setVal('ns-total-reforma', calc.total.toFixed(2));
+}
+function salvarNotaSaidaFront() {
+  var d = { id: notaSaidaEditandoId, tipo: 'SAIDA', empresaId: getVal('ns-empresa'), data: getVal('ns-data'), competencia: getVal('ns-competencia'), cliente: getVal('ns-cliente'), cnpjDestinatario: soDigitosCNPJ(getVal('ns-cnpj')), chave: getVal('ns-chave'), numero: getVal('ns-numero'), valorTotal: getVal('ns-valor'), base: getVal('ns-base'), valorCbs: getVal('ns-cbs'), valorIbs: getVal('ns-ibs'), usuario: usuarioLogado };
+  if (!d.empresaId || d.empresaId === 'TODAS') { setTxt('msg-nota-saida', 'Selecione a empresa.'); return; }
+  google.script.run.withSuccessHandler(function (r) { setTxt('msg-nota-saida', r.msg || 'Salvo!'); if (r.ok) { fecharNotaSaida(); carregarNotasSaida(); carregarDashboard(); } }).salvarNota(d);
+}
+function carregarEmpresasParaSelectNota(selectId, selecionada) {
+  google.script.run.withSuccessHandler(function (res) {
+    var lista = res.empresas || res || [];
+    var sel = getEl(selectId);
+    if (!sel) return;
+    sel.innerHTML = '<option value="">Selecione a empresa<\/option>' + lista.map(function (e) { return '<option value="' + e.id + '">' + (e.fantasia || e.razao || e.cnpj) + ' - ' + fmtCNPJ(e.cnpj) + '<\/option>'; }).join('');
+    if (selecionada) sel.value = selecionada;
+    else if (getEmpresaAtual() && getEmpresaAtual() !== 'TODAS') sel.value = getEmpresaAtual();
+  }).listarEmpresasParaFiltro(usuarioLogado);
+}
+
+// ---------- Importação XML + LOTE ----------
+function importarXmls(event, tipo) {
+  var input = event.target;
+  var files = input.files;
+  if (!files.length) return;
+  var loteNome = prompt('Nome do LOTE desta importação (ex: DEZ/2026 - NF 1 A 50):', '');
+  if (loteNome === null) { input.value = ''; return; }
+  if (!loteNome.trim()) { alert('Digite o nome do lote para identificar a importação.'); input.value = ''; return; }
+  loteNome = loteNome.trim().toUpperCase();
+  var loteInfo = { lote: loteNome, data: new Date().toLocaleDateString('pt-BR') };
+  var totalArquivos = files.length;
+  var empAtual = getEmpresaAtual();
+  if (!empAtual || empAtual === 'TODAS') {
+    var antigo2 = getEl('modal-aviso-cnpj');
+    if (antigo2) antigo2.remove();
+    var htmlSemEmp = '<div id="modal-aviso-cnpj" onclick="fecharSeFora(event)" style="position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px"><div style="background:#fff;border-radius:16px;width:100%;max-width:420px;padding:24px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.25)"><div style="font-size:40px">🏢<\/div><div style="font-size:18px;font-weight:800;color:#0f172a;margin-top:8px">Selecione uma empresa primeiro<\/div><p style="font-size:13px;color:#64748b;line-height:1.6;margin-top:8px">O sistema precisa saber em qual planilha salvar e qual CNPJ conferir.<\/p><button onclick="fecharAvisoCnpj()" style="width:100%;margin-top:16px;border:none;background:#0f172a;color:#fff;padding:12px;border-radius:10px;font-weight:700;cursor:pointer">Entendi<\/button><\/div><\/div>';
+    document.body.insertAdjacentHTML('beforeend', htmlSemEmp);
+    input.value = '';
+    return;
+  }
+  abrirModal('modal-importacao');
+  setTxt('importacao-status', 'Fase 1 de 2 - Lendo ' + totalArquivos + ' arquivo(s)... Lote: ' + loteNome);
+  setHtml('importacao-resultado', '');
+  var btnFechar = getEl('btn-fechar-importacao');
+  if (btnFechar) btnFechar.classList.add('hidden');
+  var lidos = 0;
+  var xmls = [];
+  Array.from(files).forEach(function (f) {
+    var reader = new FileReader();
+    reader.onload = function (e) {
+      xmls.push(e.target.result);
+      lidos++;
+      setTxt('importacao-contador', lidos + ' de ' + totalArquivos + ' lidos');
+      var barra = getEl('importacao-barra');
+      if (barra) { barra.style.width = Math.round((lidos / totalArquivos) * 50) + '%'; barra.style.background = '#22c55e'; }
+      if (lidos === totalArquivos) {
+        setTxt('importacao-status', 'Fase 2 de 2 - Salvando... Não feche, pode demorar alguns segundos.');
+        setTxt('importacao-contador', 'Salvando ' + totalArquivos + ' nota(s)... Lote: ' + loteNome);
+        setHtml('importacao-resultado', '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:12px;color:#1e40af;font-size:13px">⏳ Salvando... Aguarde terminar. Não feche esta janela.<\/div>');
+        var barra2 = getEl('importacao-barra');
+        if (barra2) { barra2.style.width = '75%'; barra2.style.background = '#f59e0b'; }
+        google.script.run
+          .withSuccessHandler(function (r) {
+            var msg = limparMsgImportacao((r && r.msg) || 'Concluído!');
+            var barraFim = getEl('importacao-barra');
+            if (barraFim) { barraFim.style.width = '100%'; barraFim.style.background = '#22c55e'; }
+            if (r && r.ok) {
+              setTxt('importacao-status', 'Concluído!');
+              setTxt('importacao-contador', totalArquivos + ' de ' + totalArquivos + ' prontos');
+              setHtml('importacao-resultado', '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:12px;color:#166534;font-weight:600">✅ ' + msg + '<\/div>');
+              var temBloqueio = r.msg && r.msg.indexOf('bloqueada') >= 0;
+              if (tipo === 'ENTRADA') carregarNotasEntrada(); else carregarNotasSaida();
+              carregarFornecedores(); carregarCompetencias(); carregarDashboard();
+              var bf = getEl('btn-fechar-importacao');
+              if (bf) bf.classList.remove('hidden');
+              input.value = '';
+              setTimeout(function () {
+                var modalImp = getEl('modal-importacao');
+                if (modalImp && !modalImp.classList.contains('hidden') && !temBloqueio) fecharModalImportacao();
+              }, 1500);
+              return;
+            } else {
+              setTxt('importacao-status', 'Importação bloqueada');
+              setHtml('importacao-resultado', '<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:12px;color:#991b1b;font-weight:600">⚠️ Este XML não é desta empresa<br><span style="font-weight:400;font-size:13px">Feche e veja o detalhe.<\/span><\/div>');
+              mostrarAvisoCnpjBonito(msg, tipo, 0);
+            }
+            var bf2 = getEl('btn-fechar-importacao');
+            if (bf2) bf2.classList.remove('hidden');
+            input.value = '';
+          })
+          .withFailureHandler(function (err) {
+            var barraErr = getEl('importacao-barra');
+            if (barraErr) { barraErr.style.width = '100%'; barraErr.style.background = '#ef4444'; }
+            setTxt('importacao-status', 'Erro na importação');
+            setHtml('importacao-resultado', '<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:12px;color:#991b1b">⚠️ Erro: ' + err.message + '<\/div>');
+            var bf3 = getEl('btn-fechar-importacao');
+            if (bf3) bf3.classList.remove('hidden');
+            input.value = '';
+          })
+          .importarXmls(xmls, tipo, empAtual, usuarioLogado, loteInfo);
+      }
+    };
+    reader.readAsText(f);
+  });
+}
+function importarFornecedoresXml(event) {
+  var files = event.target.files;
+  if (!files.length) return;
+  var reader = new FileReader();
+  reader.onload = function (e) {
+    google.script.run
+      .withSuccessHandler(function (r) { setTxt('msg-fornecedor', r.msg || 'Importado!'); carregarFornecedores(); })
+      .importarFornecedoresXml(e.target.result);
+  };
+  reader.readAsText(files[0]);
+}
+function fecharModalImportacao() { fecharModal('modal-importacao'); }
+
+// ---------- Lotes - filtrar e excluir ----------
+function carregarLotesFiltro(tipo) {
+  var selId = tipo === 'ENTRADA' ? 'filtro-lote-entrada' : 'filtro-lote-saida';
+  var sel = getEl(selId);
+  if (!sel) return;
+  google.script.run
+    .withSuccessHandler(function (lista) {
+      var atual = sel.value;
+      var html = '<option value="">Todos os Lotes</option>';
+      (lista || []).forEach(function (l) { html += '<option value="' + l.lote + '">' + l.lote + ' - ' + l.data + ' (' + l.qtd + ' notas)<\/option>'; });
+      sel.innerHTML = html;
+      if (atual && sel.querySelector('option[value="' + atual + '"]')) sel.value = atual;
+    })
+    .listarLotes(getEmpresaAtual(), tipo, usuarioLogado);
+}
+function excluirLoteFront(tipo) {
+  var selId = tipo === 'ENTRADA' ? 'filtro-lote-entrada' : 'filtro-lote-saida';
+  var lote = getVal(selId);
+  if (!lote) { alert('Selecione o lote no filtro antes de excluir.'); return; }
+  abrirModalExcluir('Excluir lote inteiro?', lote, 'Tipo: ' + tipo + ' - Todas as notas desse lote serão apagadas.',
+    'Depois você pode importar os XMLs de novo com outro lote. Essa ação não pode ser desfeita.',
+    function () {
+      google.script.run
+        .withSuccessHandler(function (r) {
+          alert(r.msg || 'Lote excluído!');
+          if (tipo === 'ENTRADA') { carregarNotasEntrada(); carregarLotesFiltro('ENTRADA'); } else { carregarNotasSaida(); carregarLotesFiltro('SAIDA'); }
+          carregarDashboard();
+        })
+        .excluirLote(getEmpresaAtual(), tipo, lote, usuarioLogado);
+    });
+}
+// ---------- Empresas + Logo ----------
+var cacheEmpresas = [];
+var empresaEditandoId = '';
+function renderEmpresas() {
+  var busca = (getVal('pesquisa-empresa') || '').toLowerCase();
+  var lista = cacheEmpresas.slice().filter(function (e) {
+    if (!busca) return true;
+    return ((e.cnpj || '') + ' ' + (e.fantasia || '') + ' ' + (e.razao || '') + ' ' + (e.tipo || '') + ' ' + (e.responsavel || '')).toLowerCase().includes(busca);
+  });
+  var estado = ordenacao.empresas;
+  if (estado.campo) {
+    lista.sort(function (a, b) {
+      var va = '', vb = '';
+      if (estado.campo === 'cnpj') { va = String(a.cnpj || ''); vb = String(b.cnpj || ''); }
+      if (estado.campo === 'nome') { va = String(a.fantasia || a.razao || ''); vb = String(b.fantasia || b.razao || ''); }
+      if (estado.campo === 'tipo') { va = String(a.tipo || ''); vb = String(b.tipo || ''); }
+      if (estado.campo === 'responsavel') { va = String(a.responsavel || ''); vb = String(b.responsavel || ''); }
+      if (estado.campo === 'status') { va = String(a.status || ''); vb = String(b.status || ''); }
+      return compararOrdenacao(valorOrdenacao(va), valorOrdenacao(vb), estado.direcao);
+    });
+  }
+  setTxt('total-empresas', lista.length + ' de ' + cacheEmpresas.length + ' registro(s)');
+  if (!lista.length) { setHtml('grid-empresas', '<tr><td colspan="6">Nenhuma empresa.</td><\/tr>'); return; }
+  setHtml('grid-empresas', lista.map(function (e) {
+    return '<tr><td>' + fmtCNPJ(e.cnpj) + '<\/td><td>' + (e.logo ? '<img src="' + e.logo + '" style="width:32px;height:32px;object-fit:contain;border-radius:6px;vertical-align:middle;margin-right:8px">' : '') + (e.fantasia || e.razao || '-') + '<\/td><td>' + (e.tipo || '-') + '<\/td><td>' + (e.responsavel || '-') + '<\/td><td>' + (e.status || 'ATIVO') + '<\/td><td>'
+      + menu3Pontinhos([{ label: 'Editar', acao: 'editarEmpresa', id: e.id, perm: 'empresas' }])
+      + '<\/td><\/tr>';
+  }).join(''));
+}
+function carregarEmpresas() {
+  google.script.run
+    .withSuccessHandler(function (res) {
+      var lista = res.empresas || res || [];
+      var filtro = getEmpresaAtual();
+      var listaFiltrada = lista || [];
+      if (filtro && filtro !== 'TODAS') listaFiltrada = listaFiltrada.filter(function (e) { return String(e.id) === String(filtro); });
+      cacheEmpresas = listaFiltrada;
+      renderEmpresas();
+    })
+    .listarEmpresas(usuarioLogado);
+}
+function listarEmpresas() { carregarEmpresas(); }
+function editarEmpresa(id) {
+  if (!temPermissao('empresas')) { alert('Sem permissão para editar empresa.'); return; }
+  var e = cacheEmpresas.find(function (x) { return String(x.id) === String(id); });
+  if (!e) return;
+  empresaEditandoId = e.id;
+  setVal('f-cnpj', fmtCNPJ(e.cnpj || ''));
+  setVal('f-razao', e.razao || '');
+  setVal('f-fantasia', e.fantasia || '');
+  setVal('f-tipo', e.tipo || 'MATRIZ');
+  setVal('f-regime', e.regime || '');
+  setVal('f-cep', e.cep || '');
+  setVal('f-endereco', e.endereco || '');
+  setVal('f-numero', e.numero || '');
+  setVal('f-municipio', e.municipio || '');
+  setVal('f-uf', e.uf || '');
+  if (getEl('fil-responsavel')) setVal('fil-responsavel', e.responsavel || '');
+  var imgLogo = getEl('f-logo-preview');
+  if (imgLogo && e.logo) { imgLogo.src = e.logo; imgLogo.classList.remove('hidden'); var ini = getEl('f-logo-inicial'); if (ini) ini.classList.add('hidden'); } else { removerLogoEmpresa(); }
+  toggleResponsavel();
+  abrirModal('modal-empresa');
+}
+function excluirEmpresa(id) { mostrarModalSucesso('Exclusão desativada', 'Para excluir uma empresa, vá no Google Drive: <b>GESASSISTIDA > EMPRESAS > Pasta da empresa > Mover para a lixeira<\/b>, e depois apague a linha na aba EMPRESAS da planilha central.'); }
+function novoEmpresaFilial() {
+  if (!temPermissao('empresas')) { alert('Sem permissão.'); return; }
+  empresaEditandoId = '';
+  setVal('f-cnpj', ''); setVal('f-razao', ''); setVal('f-fantasia', '');
+  setVal('f-regime', ''); setVal('f-cep', ''); setVal('f-endereco', ''); setVal('f-numero', '');
+  setVal('f-municipio', ''); setVal('f-uf', '');
+  if (getEl('fil-responsavel')) setVal('fil-responsavel', '');
+  setTxt('f-situacao', '');
+  if (getEl('f-cep-msg')) setTxt('f-cep-msg', '');
+  setTxt('msg-empresa', '');
+  removerLogoEmpresa();
+  var c = getEl('campo-responsavel');
+  if (c) c.classList.add('hidden');
+  var selTipo = getEl('f-tipo');
+  if (ehAdminGeral()) {
+    if (selTipo) { selTipo.disabled = false; selTipo.value = 'MATRIZ'; }
+    setVal('f-tipo', 'MATRIZ');
+  } else {
+    // Admin por Empresa só pode criar FILIAL - o Código.gs barra se tentar Matriz
+    if (selTipo) { selTipo.disabled = true; selTipo.value = 'FILIAL'; }
+    setVal('f-tipo', 'FILIAL');
+    if (usuarioLogado && usuarioLogado.empresaBaseCnpj) {
+      var base = String(usuarioLogado.empresaBaseCnpj);
+      setVal('f-cnpj', fmtCNPJ(base));
+    }
+    if (c) c.classList.remove('hidden');
+  }
+  abrirModal('modal-empresa');
+}
+function fecharFormEmpresa() { fecharModal('modal-empresa'); empresaEditandoId = ''; }
+function toggleResponsavel() {
+  var t = getVal('f-tipo');
+  var c = getEl('campo-responsavel');
+  if (c) c.classList.toggle('hidden', t !== 'FILIAL');
+}
+function salvarEmpresaFront() {
+  var logoImg = getEl('f-logo-preview');
+  var logoBase64 = (logoImg && !logoImg.classList.contains('hidden') && logoImg.src) ? logoImg.src : '';
+  var d = {
+    id: empresaEditandoId, cnpj: soDigitosCNPJ(getVal('f-cnpj')), razao: getVal('f-razao'),
+    fantasia: getVal('f-fantasia'), cep: getVal('f-cep'), endereco: getVal('f-endereco'),
+    numero: getVal('f-numero'), municipio: getVal('f-municipio'), uf: getVal('f-uf'),
+    tipo: getVal('f-tipo'), regime: getVal('f-regime'), responsavel: getVal('fil-responsavel'),
+    logoBase64: logoBase64, usuario: usuarioLogado
+  };
+  google.script.run
+    .withSuccessHandler(function (r) {
+      setTxt('msg-empresa', r.msg || 'Salvo!');
+      if (r.ok) { fecharFormEmpresa(); carregarEmpresas(); carregarFiltroEmpresaCentral(); }
+    })
+    .salvarEmpresa(d);
+}
+function buscarCNPJ() {
+  var cnpj = getVal('f-cnpj').replace(/\D/g, '');
+  if (cnpj.length < 8) { setTxt('f-situacao', 'Digite 8 ou 14 dígitos'); return; }
+  setTxt('f-situacao', 'Buscando...');
+  google.script.run
+    .withSuccessHandler(function (r) {
+      if (r && r.razao) {
+        setVal('f-razao', r.razao); setVal('f-fantasia', r.fantasia || ''); setVal('f-endereco', r.endereco || '');
+        setVal('f-municipio', r.municipio || ''); setVal('f-uf', r.uf || ''); setVal('f-cep', r.cep || '');
+        setTxt('f-situacao', 'Encontrado ✓');
+      } else { setTxt('f-situacao', 'Não encontrado'); }
+    })
+    .buscarCNPJ(cnpj);
+}
+function buscarCEPEmpesa() {
+  var cep = getVal('f-cep').replace(/\D/g, '');
+  if (cep.length !== 8) return;
+  fetch('https://viacep.com.br/ws/' + cep + '/json/')
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (!d.erro) { setVal('f-endereco', d.logradouro || ''); setVal('f-municipio', d.localidade || ''); setVal('f-uf', d.uf || ''); }
+    });
+}
+function aoEscolherLogoEmpresa(event) {
+  var f = event.target.files[0];
+  if (!f) return;
+  var r = new FileReader();
+  r.onload = function (e) {
+    var img = getEl('f-logo-preview');
+    img.src = e.target.result;
+    img.classList.remove('hidden');
+    getEl('f-logo-inicial').classList.add('hidden');
+  };
+  r.readAsDataURL(f);
+}
+function removerLogoEmpresa() {
+  var img = getEl('f-logo-preview');
+  if (!img) return;
+  img.src = ''; img.classList.add('hidden');
+  var ini = getEl('f-logo-inicial');
+  if (ini) ini.classList.remove('hidden');
+}
+
+// ---------- Usuários ----------
+var cacheUsuarios = [];
+var usuarioEditandoId = '';
+function renderUsuarios() {
+  var busca = (getVal('pesquisa-usuario') || '').toLowerCase();
+  var lista = cacheUsuarios.slice().filter(function (u) {
+    if (!busca) return true;
+    return ((u.nome || '') + ' ' + (u.email || '') + ' ' + (u.perfil || '') + ' ' + (u.empresaNome || '')).toLowerCase().includes(busca);
+  });
+  var estado = ordenacao.usuarios;
+  if (estado.campo) {
+    lista.sort(function (a, b) {
+      var va = '', vb = '';
+      if (estado.campo === 'nome') { va = String(a.nome || ''); vb = String(b.nome || ''); }
+      if (estado.campo === 'email') { va = String(a.email || ''); vb = String(b.email || ''); }
+      if (estado.campo === 'perfil') { va = String(a.perfil || ''); vb = String(b.perfil || ''); }
+      return compararOrdenacao(valorOrdenacao(va), valorOrdenacao(vb), estado.direcao);
+    });
+  }
+  setTxt('total-usuarios', lista.length + ' de ' + cacheUsuarios.length + ' registro(s)');
+  if (!lista.length) { setHtml('grid-usuarios', '<tr><td colspan="7">Nenhum usuário.</td><\/tr>'); return; }
+  setHtml('grid-usuarios', lista.map(function (u) {
+    var foto = '<div class="avatar-inicial" style="width:32px;height:32px;font-size:13px">' + String(u.nome || u.email || 'U').slice(0, 1).toUpperCase() + '<\/div>';
+    return '<tr><td>' + foto + '<\/td><td>' + (u.nome || '-') + '<\/td><td>' + (u.email || '-') + '<\/td><td>' + (u.perfilLabel || u.perfil || '-') + '<\/td><td>' + (u.empresaNome || '-') + '<\/td><td>' + (u.status || 'ATIVO') + '<\/td><td>'
+      + menu3Pontinhos([{ label: 'Editar', acao: 'editarUsuario', id: u.id, perm: 'usuarios' }, { label: 'Excluir', acao: 'excluirUsuario', id: u.id, perigo: true, perm: 'excluir' }])
+      + '<\/td><\/tr>';
+  }).join(''));
+}
+function carregarUsuarios() {
+  google.script.run
+    .withSuccessHandler(function (lista) { cacheUsuarios = lista || []; renderUsuarios(); })
+    .listarUsuarios(usuarioLogado);
+}
+function listarUsuarios() { carregarUsuarios(); }
+function novoUsuario() {
+  if (!temPermissao('usuarios')) { alert('Sem permissão.'); return; }
+  usuarioEditandoId = '';
+  setTxt('titulo-form-usuario', 'Novo Usuário');
+  setVal('u-email', ''); setVal('u-nome', ''); setVal('u-senha', '');
+  setVal('u-cep', ''); setVal('u-endereco', ''); setVal('u-numero', ''); setVal('u-municipio', ''); setVal('u-uf', '');
+  setVal('u-perfil', ehAdminGeral() ? 'ADMIN_GERAL' : 'USUARIO');
+  onTrocarPerfilUsuario();
+  carregarEmpresasParaUsuarioSelect('');
+  removerFoto();
+  setTxt('msg-usuario', '');
+  abrirModal('modal-usuario');
+}
+function editarUsuario(id) {
+  if (!temPermissao('usuarios')) { alert('Sem permissão.'); return; }
+  var u = cacheUsuarios.find(function (x) { return String(x.id) === String(id); });
+  if (!u) return;
+  usuarioEditandoId = u.id;
+  setTxt('titulo-form-usuario', 'Editar Usuário');
+  setVal('u-email', u.email || ''); setVal('u-nome', u.nome || ''); setVal('u-senha', '');
+  setVal('u-perfil', u.perfil || 'USUARIO');
+  onTrocarPerfilUsuario();
+  marcarPermissoesUsuario(u.permissoes || []);
+  carregarEmpresasParaUsuarioSelect(u.empresaId || '');
+  setVal('u-cep', u.cep || ''); setVal('u-endereco', u.endereco || ''); setVal('u-numero', u.numero || '');
+  setVal('u-municipio', u.municipio || ''); setVal('u-uf', u.uf || '');
+  setTxt('msg-usuario', '');
+  abrirModal('modal-usuario');
+}
+function fecharFormUsuario() { fecharModal('modal-usuario'); usuarioEditandoId = ''; }
+function excluirUsuario(id) {
+  if (!temPermissao('excluir') && !ehAdminGeral() && !(usuarioLogado && usuarioLogado.perfil === 'ADMIN_EMPRESA')) { alert('Sem permissão para excluir.'); return; }
+  var u = cacheUsuarios.find(function (x) { return String(x.id) === String(id); });
+  var nome = u ? (u.nome || u.email || '-') : 'Usuário';
+  abrirModalExcluir('Excluir este usuário?', nome, u ? ('E-mail ' + u.email + ' • ' + (u.perfilLabel || u.perfil)) : 'ID ' + id, 'O usuário não vai mais conseguir entrar. Essa ação não pode ser desfeita.', function () {
+    google.script.run.withSuccessHandler(function (r) { if (r && !r.ok) { alert(r.msg || 'Sem permissão'); return; } carregarUsuarios(); mostrarModalSucesso('Usuário excluído!', 'O usuário <b>' + nome + '<\/b> foi removido.'); }).excluirUsuario(id, usuarioLogado);
+  });
+}
+function onTrocarPerfilUsuario() {
+  var perfil = getVal('u-perfil');
+  var wrap = getEl('wrap-u-empresa');
+  if (wrap) wrap.style.display = (perfil === 'ADMIN_GERAL' || perfil === 'ADMIN') ? 'none' : '';
+  // Admin por Empresa não pode criar Admin Geral - esconde a opção
+  var optAdminGeral = document.querySelector('#u-perfil option[value="ADMIN_GERAL"]');
+  if (optAdminGeral) optAdminGeral.style.display = ehAdminGeral() ? '' : 'none';
+  document.querySelectorAll('#u-permissoes input[data-perm]').forEach(function (cb) {
+    if (perfil === 'ADMIN_GERAL' || perfil === 'ADMIN') { cb.checked = true; cb.disabled = true; }
+    else if (perfil === 'ADMIN_EMPRESA') {
+      cb.disabled = false;
+      // Admin Empresa PODE liberar Usuarios (ele gerencia usuarios), nunca Limpeza nem Saude
+      if (cb.getAttribute('data-perm') === 'limpeza' || cb.getAttribute('data-perm') === 'saude') cb.checked = false; else cb.checked = true;
+    } else { cb.disabled = false; }
+  });
+}
+function carregarEmpresasParaUsuarioSelect(empresaIdSelecionada) {
+  google.script.run
+    .withSuccessHandler(function (res) {
+      var lista = res.empresas || res || [];
+      var sel = getEl('u-empresa');
+      if (!sel) return;
+      sel.innerHTML = '<option value="">Selecione a empresa (Matriz)<\/option>' + lista.map(function (e) { return '<option value="' + e.id + '">' + (e.fantasia || e.razao || e.cnpj) + ' - ' + fmtCNPJ(e.cnpj) + '<\/option>'; }).join('');
+      if (empresaIdSelecionada) sel.value = empresaIdSelecionada;
+    })
+    .listarEmpresasParaFiltro(usuarioLogado);
+}
+function coletarPermissoesUsuario() {
+  var out = [];
+  document.querySelectorAll('#u-permissoes input[data-perm]').forEach(function (cb) { if (cb.checked) out.push(cb.getAttribute('data-perm')); });
+  return out;
+}
+function marcarPermissoesUsuario(perms) {
+  document.querySelectorAll('#u-permissoes input[data-perm]').forEach(function (cb) {
+    var p = cb.getAttribute('data-perm');
+    cb.checked = (perms || []).indexOf(p) >= 0;
+  });
+}
+function salvarUsuario() {
+  var d = {
+    id: usuarioEditandoId, email: (getVal('u-email') || '').trim().toLowerCase(), nome: getVal('u-nome'),
+    perfil: getVal('u-perfil'), senha: getVal('u-senha'), cep: getVal('u-cep'), endereco: getVal('u-endereco'), numero: getVal('u-numero'),
+    municipio: getVal('u-municipio'), uf: getVal('u-uf'), empresaId: getVal('u-empresa'),
+    permissoes: coletarPermissoesUsuario(), usuario: usuarioLogado
+  };
+  google.script.run
+    .withSuccessHandler(function (r) {
+      setTxt('msg-usuario', r.msg || 'Salvo!');
+      if (r.ok) { fecharFormUsuario(); carregarUsuarios(); }
+    })
+    .salvarUsuario(d);
+}
+function buscarCEPUsuario() {
+  var cep = getVal('u-cep').replace(/\D/g, '');
+  if (cep.length !== 8) return;
+  fetch('https://viacep.com.br/ws/' + cep + '/json/')
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (!d.erro) { setVal('u-endereco', d.logradouro || ''); setVal('u-municipio', d.localidade || ''); setVal('u-uf', d.uf || ''); }
+    });
+}
+function aoEscolherFoto(event) {
+  var f = event.target.files[0];
+  if (!f) return;
+  var r = new FileReader();
+  r.onload = function (e) {
+    var img = getEl('u-foto-preview');
+    img.src = e.target.result;
+    img.classList.remove('hidden');
+    getEl('u-foto-inicial').classList.add('hidden');
+  };
+  r.readAsDataURL(f);
+}
+function removerFoto() {
+  var img = getEl('u-foto-preview');
+  if (!img) return;
+  img.src = ''; img.classList.add('hidden');
+  var ini = getEl('u-foto-inicial');
+  if (ini) ini.classList.remove('hidden');
+}
+// ---------- Fornecedores - SEM LOTE ----------
+var cacheFornecedores = [];
+function renderFornecedores() {
+  var busca = (getVal('pesquisa-fornecedor') || '').toLowerCase();
+  var lista = cacheFornecedores.slice().filter(function (f) {
+    if (!busca) return true;
+    return ((f.cnpj || '') + ' ' + (f.razao || '') + ' ' + (f.fantasia || '') + ' ' + (f.score || '')).toLowerCase().includes(busca);
+  });
+  var estado = ordenacao.fornecedores;
+  if (estado.campo) {
+    lista.sort(function (a, b) {
+      var va = '', vb = '';
+      if (estado.campo === 'cnpj') { va = String(a.cnpj || ''); vb = String(b.cnpj || ''); }
+      if (estado.campo === 'razao') { va = String(a.razao || a.fantasia || ''); vb = String(b.razao || b.fantasia || ''); }
+      if (estado.campo === 'score') { va = String(a.score || ''); vb = String(b.score || ''); }
+      if (estado.campo === 'travado') { va = Number(a.travado || 0); vb = Number(b.travado || 0); }
+      if (estado.campo === 'status') { va = String(a.status || ''); vb = String(b.status || ''); }
+      return compararOrdenacao(valorOrdenacao(va), valorOrdenacao(vb), estado.direcao);
+    });
+  }
+  setTxt('total-fornecedores', lista.length + ' de ' + cacheFornecedores.length + ' registro(s)');
+  if (!lista.length) { setHtml('grid-fornecedores', '<tr><td colspan="6">Nenhum fornecedor.</td><\/tr>'); return; }
+  setHtml('grid-fornecedores', lista.map(function (f) {
+    return '<tr><td>' + fmtCNPJ(f.cnpj) + '<\/td><td>' + (f.razao || f.fantasia || '-') + '<\/td><td>' + htmlScore(f.score) + '<\/td><td>' + fmtBRL(f.travado || 0) + '<\/td><td>' + (f.status || 'ATIVO') + '<\/td><td>'
+      + menu3Pontinhos([{ label: 'Editar', acao: 'editarFornecedor', id: f.id, perm: 'fornecedores' }, { label: 'Excluir', acao: 'excluirFornecedor', id: f.id, perigo: true, perm: 'excluir' }])
+      + '<\/td><\/tr>';
+  }).join(''));
+}
+function carregarFornecedores() {
+  google.script.run
+    .withSuccessHandler(function (lista) { cacheFornecedores = lista || []; renderFornecedores(); })
+    .listarFornecedores(getEmpresaAtual(), usuarioLogado);
+}
+function listarFornecedoresGrid() { carregarFornecedores(); }
+function editarFornecedor(id) {
+  if (!temPermissao('fornecedores')) { alert('Sem permissão.'); return; }
+  var f = cacheFornecedores.find(function (x) { return String(x.id) === String(id); });
+  if (!f) return;
+  setVal('for-cnpj', fmtCNPJ(f.cnpj || ''));
+  setVal('for-razao', f.razao || '');
+  setVal('for-fantasia', f.fantasia || '');
+  setVal('for-cep', f.cep || '');
+  setVal('for-endereco', f.endereco || '');
+  setVal('for-numero', f.numero || '');
+  setVal('for-municipio', f.municipio || '');
+  setVal('for-uf', f.uf || '');
+  setVal('for-score', String(f.score || 'VERDE').toUpperCase());
+  setVal('for-travado', f.travado || 0);
+  setVal('for-status', f.status || 'ATIVO');
+  abrirModal('modal-fornecedor');
+}
+function excluirFornecedor(id) {
+  if (!temPermissao('excluir')) { alert('Sem permissão para excluir.'); return; }
+  var f = cacheFornecedores.find(function (x) { return String(x.id) === String(id); });
+  var nome = f ? (f.fantasia || f.razao || '-') : 'Fornecedor';
+  var detalhe = f ? 'CNPJ ' + fmtCNPJ(f.cnpj) + ' • Score ' + (f.score || '-') : 'ID ' + id;
+  abrirModalExcluir(
+    'Excluir este fornecedor?', nome, detalhe,
+    'O fornecedor vai sair da lista. As notas dele continuam na apuração. Essa ação não pode ser desfeita.',
+    function () {
+      google.script.run
+        .withSuccessHandler(function (r) {
+          if (r && !r.ok) { alert(r.msg || 'Sem permissão'); return; }
+          setTxt('msg-fornecedor', r && r.msg ? r.msg : 'Fornecedor excluído!');
+          carregarFornecedores();
+          mostrarModalSucesso('Fornecedor excluído!', 'O fornecedor <b>' + nome + '<\/b> foi removido da lista.');
+        })
+        .excluirFornecedor(id, usuarioLogado);
+    }
+  );
+}
+function novoFornecedor() {
+  if (!temPermissao('fornecedores')) { alert('Sem permissão.'); return; }
+  abrirModal('modal-fornecedor');
+}
+function fecharFormFornecedor() { fecharModal('modal-fornecedor'); }
+function salvarFornecedorFront() {
+  var d = {
+    empresaId: getEmpresaAtual(), empresa: getEmpresaAtual(), cnpj: soDigitosCNPJ(getVal('for-cnpj')),
+    razao: getVal('for-razao'), fantasia: getVal('for-fantasia'), cep: getVal('for-cep'),
+    endereco: getVal('for-endereco'), numero: getVal('for-numero'), municipio: getVal('for-municipio'),
+    uf: getVal('for-uf'), score: getVal('for-score'), travado: getVal('for-travado'),
+    status: getVal('for-status'), usuario: usuarioLogado
+  };
+  if (!d.empresaId || d.empresaId === 'TODAS') { setTxt('msg-fornecedor', 'Selecione uma empresa no filtro do topo antes de cadastrar.'); return; }
+  google.script.run
+    .withSuccessHandler(function (r) {
+      setTxt('msg-fornecedor', r.msg || 'Salvo!');
+      if (r.ok) { fecharFormFornecedor(); carregarFornecedores(); }
+    })
+    .salvarFornecedor(d);
+}
+function buscarCNPJFornecedor() {
+  var cnpj = getVal('for-cnpj').replace(/\D/g, '');
+  if (cnpj.length < 14) { setTxt('for-situacao', 'Digite 14 dígitos'); return; }
+  setTxt('for-situacao', 'Buscando...');
+  google.script.run
+    .withSuccessHandler(function (r) {
+      if (r && r.razao) { setVal('for-razao', r.razao); setVal('for-fantasia', r.fantasia || ''); setTxt('for-situacao', 'Encontrado ✓'); }
+      else { setTxt('for-situacao', 'Não encontrado'); }
+    })
+    .buscarCNPJ(cnpj);
+}
+function buscarCEPFornecedor() {
+  var cep = getVal('for-cep').replace(/\D/g, '');
+  if (cep.length !== 8) return;
+  fetch('https://viacep.com.br/ws/' + cep + '/json/')
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (!d.erro) { setVal('for-endereco', d.logradouro || ''); setVal('for-municipio', d.localidade || ''); setVal('for-uf', d.uf || ''); }
+    });
+}
+
+// ---------- Saúde ----------
+function verificarSaude() {
+  if (!ehAdminGeral()) { setHtml('saude-result', 'Sem permissão.'); return; }
+  setHtml('saude-result', 'Verificando...');
+  google.script.run
+    .withSuccessHandler(function (r) { setHtml('saude-result', '<div class="box"><pre style="white-space:pre-wrap">' + JSON.stringify(r, null, 2) + '<\/pre><\/div>'); })
+    .verificarSaude();
+}
+
+// ---------- Limpeza ----------
+function carregarLimpeza() {
+  if (!temPermissao('limpeza')) { setTxt('limpeza-msg', 'Sem permissão para Limpeza da Base.'); return; }
+  google.script.run
+    .withSuccessHandler(function (r) {
+      if (!r) return;
+      setTxt('limp-fornecedores', r.fornecedores || '-'); setTxt('limp-empresas', r.empresas || '-');
+      setTxt('limp-entradas', r.entradas || '-'); setTxt('limp-saidas', r.saidas || '-');
+      setTxt('limp-apuracao', r.apuracao || '-'); setTxt('limp-usuarios', r.usuarios || '-');
+    })
+    .carregarLimpeza(usuarioLogado);
+}
+var limpezaAlvoAtual = '';
+function abrirModalLimpeza(tipo, nome) {
+  if (!temPermissao('limpeza')) { alert('Sem permissão para Limpeza.'); return; }
+  limpezaAlvoAtual = tipo;
+  setTxt('limpeza-alvo-nome', nome);
+  setVal('limpeza-confirmacao', '');
+  abrirModal('modal-limpeza');
+}
+function fecharModalLimpeza() { fecharModal('modal-limpeza'); }
+function confirmarLimpeza() {
+  if (getVal('limpeza-confirmacao') !== 'EXCLUIR') { setTxt('limpeza-confirm-msg', 'Digite EXCLUIR'); return; }
+  google.script.run
+    .withSuccessHandler(function (r) { setTxt('limpeza-msg', r.msg || 'Limpo!'); fecharModalLimpeza(); carregarLimpeza(); })
+    .limparBase(limpezaAlvoAtual, usuarioLogado);
+}
+
+// ---------- Imprimir / Exportar ----------
+function imprimirTela(titulo) {
+  if (!temPermissao('exportar')) { alert('Sem permissão para imprimir / exportar.'); return; }
+  window.print();
+}
+function exportarCsv(tipo) {
+  if (!temPermissao('exportar')) { alert('Sem permissão para exportar.'); return; }
+  google.script.run
+    .withSuccessHandler(function (r) {
+      if (r && r.csv) {
+        var blob = new Blob([r.csv], { type: 'text/csv' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = tipo + '.csv';
+        a.click();
+      } else { setTxt('msg-usuario', 'Nada para exportar'); }
+    })
+    .exportarCsv(tipo, getEmpresaAtual(), getCompetenciaAtual(), usuarioLogado);
+}
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.menu-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var tela = btn.getAttribute('data-tela');
+      if (tela) mostrarTela(tela, btn);
+    });
+  });
+  var app = getEl('app-conteudo');
+  if (app && !app.classList.contains('hidden')) carregarFiltroEmpresaCentral();
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('.menu-acao') && !e.target.closest('.user-menu-wrap')) {
+      document.querySelectorAll('.menu-acao-dropdown').forEach(function (m) { m.classList.add('hidden'); });
+      var ud = getEl('user-dropdown');
+      if (ud) ud.classList.add('hidden');
+    }
+  });
+  var userBtn = getEl('user-top-btn');
+  if (userBtn) {
+    userBtn.onclick = function () {
+      var d = getEl('user-dropdown');
+      if (d) d.classList.toggle('hidden');
+    };
+  }
+});
+</script>

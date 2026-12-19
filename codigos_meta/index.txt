@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GESASSISTIDA v1.8.5</title>
+  <?!= include('Styles.html') ?>
+  <style>    
+    .modal-header {
+      background: #16a34a !important;
+    }
+    .modal-header h3 {
+      color: #fff !important;
+    }
+    .modal-header button {
+      color: #fff !important;
+    }
+    .grid thead th {
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .grid thead th span.seta-ord {
+      font-size: 11px;
+      color: #64748b;
+      margin-left: 4px;
+    }
+    .perm-check {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      font-weight: 400;
+      font-size: 13px;
+      padding: 4px 0;
+    }
+    .perm-check input {
+      width: 16px;
+      height: 16px;
+    }
+    .login-logo-novo {
+      width: 230px !important;
+      height: auto !important;
+      max-width: 100% !important;
+      display: block !important;
+      margin: 0 auto !important;
+      border-radius: 0 !important;
+      background: transparent !important;
+      box-shadow: none !important;
+    }
+    .login-logo-wrap {
+      background: transparent !important;
+      box-shadow: none !important;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN -->
+  <div id="tela-login" class="login-wrapper">
+    <div class="login-card">
+   <div class="login-logo-wrap" style="background:transparent;box-shadow:none;margin-bottom:36px">
+  <img src="https://gesassistida.github.io/gesassistida-logo-login.png" class="login-logo-novo" alt="GESASSISTIDA" style="width:230px;height:auto;max-width:100%;display:block;margin:0 auto;border-radius:0;box-shadow:none">
+</div>
+
+      <label>
+        E-mail
+        <input id="login-email" type="email" placeholder="Digite seu e-mail" autocomplete="email">
+      </label>
+
+      <label>
+        Senha
+        <input id="login-senha" type="password" placeholder="Digite sua senha" autocomplete="current-password">
+      </label>
+
+      <button id="btn-login" class="btn-primary" onclick="fazerLogin()">Entrar →</button>
+      <button type="button" id="btn-esqueci" class="btn-esqueci" onclick="abrirModalEsqueci()">Esqueci minha senha</button>
+
+      <p id="login-msg" class="login-msg"></p>
+      <p style="text-align:center;font-size:11px;color:#94a3b8;margin:10px 0 0">GESASSISTIDA • v1.8.5</p>
+    </div>
+  </div>
+
+  <!-- ESQUECI SENHA -->
+  <div id="modal-esqueci" class="modal-overlay hidden">
+    <div class="modal-box" style="max-width:420px">
+      <div class="modal-header">
+        <h3>Esqueci minha senha</h3>
+        <button onclick="fecharModalEsqueci()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="font-size:36px;text-align:center">🔑</div>
+        <p style="text-align:center;font-size:14px;margin:0">
+          Vamos enviar uma <b>nova senha temporária</b> para o seu e-mail cadastrado.
+        </p>
+        <label>E-mail cadastrado<input id="esqueci-email" type="email" placeholder="seu@email.com"></label>
+        <p id="esqueci-msg" class="login-msg"></p>
+      </div>
+      <div class="modal-footer">
+        <button onclick="fecharModalEsqueci()">Cancelar</button>
+        <button id="btn-confirmar-esqueci" class="btn-novo" onclick="confirmarEsqueciSenha()">Enviar nova senha →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- APP -->
+  <div id="app-conteudo" class="hidden">
+    <aside class="sidebar sidebar-novo">
+      <div class="logo logo-vertical logo-novo">
+        <img src="https://gesassistida.github.io/gesassistida-512x512.png" class="logo-img" width="56" height="56" alt="">
+        <span class="logo-text">GES<span>ASSISTIDA</span></span>
+      </div>
+
+      <nav class="nav-novo">
+        <div class="menu-grupo-novo">
+          <button class="menu-grupo-titulo-novo" onclick="toggleGrupoMenu('analise',this)">
+            <span class="grupo-icone">📊</span><span class="grupo-label">ANÁLISE</span><span class="grupo-seta">▸</span>
+          </button>
+          <div id="submenu-analise" class="submenu-novo aberto">
+            <button class="menu-btn submenu-item-novo active" data-tela="dashboard" data-perm="dashboard">Dashboard</button>
+            <button class="menu-btn submenu-item-novo" data-tela="apuracao" data-perm="apuracao">Apuração</button>
+          </div>
+        </div>
+
+        <div class="menu-grupo-novo">
+          <button class="menu-grupo-titulo-novo" onclick="toggleGrupoMenu('operacao',this)">
+            <span class="grupo-icone">🧾</span><span class="grupo-label">OPERAÇÃO</span><span class="grupo-seta">▸</span>
+          </button>
+          <div id="submenu-operacao" class="submenu-novo">
+            <button class="menu-btn submenu-item-novo" data-tela="notas-entrada" data-perm="entrada">Entrada</button>
+            <button class="menu-btn submenu-item-novo" data-tela="notas-saida" data-perm="saida">Saída</button>
+          </div>
+        </div>
+
+        <div class="menu-grupo-novo">
+          <button class="menu-grupo-titulo-novo" onclick="toggleGrupoMenu('cadastros',this)">
+            <span class="grupo-icone">👥</span><span class="grupo-label">CADASTROS</span><span class="grupo-seta">▸</span>
+          </button>
+          <div id="submenu-cadastros" class="submenu-novo">
+            <button class="menu-btn submenu-item-novo" data-tela="fornecedores" data-perm="fornecedores">Fornecedores</button>
+            <button class="menu-btn submenu-item-novo" data-tela="empresa" data-perm="empresas">Empresas e Filiais</button>
+          </div>
+        </div>
+
+        <div class="menu-grupo-novo">
+          <button class="menu-grupo-titulo-novo" onclick="toggleGrupoMenu('adm',this)">
+            <span class="grupo-icone">🛡️</span><span class="grupo-label">ADMINISTRAÇÃO</span><span class="grupo-seta">▸</span>
+          </button>
+          <div id="submenu-adm" class="submenu-novo">
+            <button class="menu-btn submenu-item-novo" data-tela="usuarios" data-perm="usuarios">Usuários</button>
+            <button class="menu-btn submenu-item-novo" data-tela="limpeza" data-perm="limpeza">Limpeza da Base</button>
+          </div>
+        </div>
+
+        <div class="menu-grupo-novo">
+          <button class="menu-grupo-titulo-novo" onclick="toggleGrupoMenu('gestao',this)">
+            <span class="grupo-icone">⚙️</span><span class="grupo-label">GESTÃO</span><span class="grupo-seta">▸</span>
+          </button>
+          <div id="submenu-gestao" class="submenu-novo">
+            <button class="menu-btn submenu-item-novo" data-tela="saude" data-perm="saude">Saúde</button>
+          </div>
+        </div>
+      </nav>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-esquerda">
+          <h1 class="topbar-titulo">Gestão de Apuração Assistida</h1>
+          <select id="filtro-empresa" class="filtro-empresa" onchange="onTrocarEmpresaGlobal()">
+            <option value="">Carregando...</option>
+          </select>
+          <small id="meu-grupo-empresa" style="font-size:12px;color:#64748b"></small>
+        </div>
+        <div class="topbar-right">
+          <select id="competencia" onchange="carregarDashboard()">
+            <option value="">Carregando...</option>
+          </select>
+          <div class="user-menu-wrap">
+            <div class="user-top" id="user-top-btn">
+              <div id="avatar-wrap">
+                <img id="avatar-foto" class="avatar-foto hidden" alt="">
+                <div id="avatar-inicial" class="avatar-inicial">A</div>
+              </div>
+              <div class="user-top-info">
+                <b id="nome-top">Usuário</b>
+                <small id="perfil-top">Perfil</small>
+              </div>
+              <span>▾</span>
+            </div>
+            <div id="user-dropdown" class="user-dropdown hidden">
+              <button onclick="abrirMeuPerfil()" class="user-dropdown-item">👤 Meu perfil / foto</button>
+              <button class="user-dropdown-item perigo" onclick="sair()">🚪 Sair</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="conteudo-telas">
+
+        <!-- DASHBOARD -->
+        <section id="tela-dashboard" class="tela">
+          <div class="cards">
+            <div class="card"><small>Débitos CBS + IBS</small><b id="c-debitos">R$ 0</b></div>
+            <div class="card"><small>Créditos Apropriados</small><b id="c-creditos">R$ 0</b></div>
+            <div class="card alerta"><small>Crédito Travado</small><b id="c-travado">R$ 0</b></div>
+            <div class="card"><small>Saldo a Pagar</small><b id="c-saldo">R$ 0</b></div>
+          </div>
+          <div class="box">
+            <h3>Resumo do mês - <span id="resumo-comp">-</span> - <span id="resumo-empresa">-</span></h3>
+            <p id="resumo">Carregando...</p>
+          </div>
+          <div class="box">
+            <div class="grid-topo">
+              <h3>Fornecedores - Score</h3>
+              <span id="total-dashboard-fornecedores" class="total-registros">0 de 0 registro(s)</span>
+            </div>
+            <div id="lista-fornecedores"></div>
+          </div>
+        </section>
+
+        <!-- NOTAS ENTRADA -->
+        <section id="tela-notas-entrada" class="tela hidden">
+          <div class="page-header">
+            <h2>Notas Entrada</h2>
+            <div class="acoes-topo">
+              <button class="btn-novo" data-perm-btn="entrada" onclick="novoNotaEntrada()">+ Novo</button>
+              <label class="btn-acao-branco btn-icone" data-perm-btn="entrada">
+                ⬇️<input id="input-xml-entrada" type="file" accept=".xml,text/xml" multiple class="hidden" onchange="importarXmls(event,'ENTRADA')">
+              </label>
+              <button class="btn-acao-branco btn-icone" data-perm-btn="exportar" onclick="imprimirTela('Notas Entrada')">🖨️</button>
+              <button class="btn-acao-branco btn-icone" data-perm-btn="exportar" onclick="exportarCsv('notas-entrada')">↗</button>
+            </div>
+          </div>
+          <div class="busca-wrap">
+            <span class="busca-icone">🔍</span>
+            <input id="pesquisa-nota-entrada" placeholder="Buscar por fornecedor, NF, chave..." oninput="onBusca('pesquisa-nota-entrada','limpar-nota-entrada',carregarNotasEntrada)">
+            <button id="limpar-nota-entrada" class="busca-limpar hidden" onclick="limparBusca('pesquisa-nota-entrada','limpar-nota-entrada',carregarNotasEntrada)">✕</button>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;margin:8px 0">
+            <label style="font-size:13px;font-weight:600">Lote:</label>
+            <select id="filtro-lote-entrada" onchange="carregarNotasEntrada()" style="flex:1"></select>
+            <button onclick="excluirLoteFront('ENTRADA')" style="background:#dc2626;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-weight:700;cursor:pointer">🗑️ Excluir Lote</button>
+          </div>
+          <div class="grid-topo"><span></span><span id="total-notas-entrada" class="total-registros">0 de 0 registro(s)</span></div>
+          <div class="box">
+            <table class="grid">
+              <thead>
+                <tr>
+                  <th onclick="ordenarPor('notasEntrada','data')">DATA <span class="seta-ord" id="seta-entrada-data">↕</span></th>
+                  <th onclick="ordenarPor('notasEntrada','competencia')">COMP. <span class="seta-ord" id="seta-entrada-competencia">↕</span></th>
+                  <th onclick="ordenarPor('notasEntrada','fornecedorNome')">FORNECEDOR <span class="seta-ord" id="seta-entrada-fornecedorNome">↕</span></th>
+                  <th onclick="ordenarPor('notasEntrada','numeroNf')">NF <span class="seta-ord" id="seta-entrada-numeroNf">↕</span></th>
+                  <th onclick="ordenarPor('notasEntrada','valorTotal')" style="text-align:right">VALOR <span class="seta-ord" id="seta-entrada-valorTotal">↕</span></th>
+                  <th onclick="ordenarPor('notasEntrada','valorCbs')" style="text-align:right">CBS <span class="seta-ord" id="seta-entrada-valorCbs">↕</span></th>
+                  <th onclick="ordenarPor('notasEntrada','valorIbs')" style="text-align:right">IBS <span class="seta-ord" id="seta-entrada-valorIbs">↕</span></th>
+                  <th>AÇÕES</th>
+                </tr>
+              </thead>
+              <tbody id="grid-notas-entrada"><tr><td colspan="8">Carregando...</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- NOTAS SAÍDA -->
+        <section id="tela-notas-saida" class="tela hidden">
+          <div class="page-header">
+            <h2>Notas Saída</h2>
+            <div class="acoes-topo">
+              <button class="btn-novo" data-perm-btn="saida" onclick="novoNotaSaida()">+ Novo</button>
+              <label class="btn-acao-branco btn-icone" data-perm-btn="saida">
+                ⬇️<input id="input-xml-saida" type="file" accept=".xml,text/xml" multiple class="hidden" onchange="importarXmls(event,'SAIDA')">
+              </label>
+              <button class="btn-acao-branco btn-icone" data-perm-btn="exportar" onclick="imprimirTela('Notas Saída')">🖨️</button>
+              <button class="btn-acao-branco btn-icone" data-perm-btn="exportar" onclick="exportarCsv('notas-saida')">↗</button>
+            </div>
+          </div>
+          <div class="busca-wrap">
+            <span class="busca-icone">🔍</span>
+            <input id="pesquisa-nota-saida" placeholder="Buscar por cliente, NF, chave..." oninput="onBusca('pesquisa-nota-saida','limpar-nota-saida',carregarNotasSaida)">
+            <button id="limpar-nota-saida" class="busca-limpar hidden" onclick="limparBusca('pesquisa-nota-saida','limpar-nota-saida',carregarNotasSaida)">✕</button>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;margin:8px 0">
+            <label style="font-size:13px;font-weight:600">Lote:</label>
+            <select id="filtro-lote-saida" onchange="carregarNotasSaida()" style="flex:1"></select>
+            <button onclick="excluirLoteFront('SAIDA')" style="background:#dc2626;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-weight:700;cursor:pointer">🗑️ Excluir Lote</button>
+          </div>
+                    <div class="grid-topo"><span></span><span id="total-notas-saida" class="total-registros">0 de 0 registro(s)</span></div>
+          <div class="box">
+            <table class="grid">
+              <thead>
+                <tr>
+                  <th onclick="ordenarPor('notasSaida','data')">DATA <span class="seta-ord" id="seta-saida-data">↕</span></th>
+                  <th onclick="ordenarPor('notasSaida','competencia')">COMP. <span class="seta-ord" id="seta-saida-competencia">↕</span></th>
+                  <th onclick="ordenarPor('notasSaida','cliente')">CLIENTE <span class="seta-ord" id="seta-saida-cliente">↕</span></th>
+                  <th onclick="ordenarPor('notasSaida','numeroNf')">NF <span class="seta-ord" id="seta-saida-numeroNf">↕</span></th>
+                  <th onclick="ordenarPor('notasSaida','valorTotal')" style="text-align:right">VALOR <span class="seta-ord" id="seta-saida-valorTotal">↕</span></th>
+                  <th onclick="ordenarPor('notasSaida','valorCbs')" style="text-align:right">CBS <span class="seta-ord" id="seta-saida-valorCbs">↕</span></th>
+                  <th onclick="ordenarPor('notasSaida','valorIbs')" style="text-align:right">IBS <span class="seta-ord" id="seta-saida-valorIbs">↕</span></th>
+                  <th>AÇÕES</th>
+                </tr>
+              </thead>
+              <tbody id="grid-notas-saida"><tr><td colspan="8">Carregando...</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- APURAÇÃO -->
+        <section id="tela-apuracao" class="tela hidden">
+          <div class="page-header">
+            <h2>Apuração CBS + IBS</h2>
+            <div class="acoes-topo">
+              <button class="btn-novo" onclick="carregarApuracao()">🔄 Atualizar</button>
+              <button class="btn-acao-branco btn-icone" data-perm-btn="exportar" onclick="imprimirApuracao()">🖨️</button>
+              <button class="btn-acao-branco btn-icone" data-perm-btn="exportar" onclick="exportarCsv('apuracao')">↗</button>
+            </div>
+          </div>
+          <div class="box">
+            <h3>Competência <span id="apuracao-comp">-</span> - <span id="apuracao-empresa">-</span></h3>
+            <p>Débitos: <b id="ap-debitos">R$ 0</b> | Créditos: <b id="ap-creditos">R$ 0</b> | Travado: <b id="ap-travado">R$ 0</b> | Saldo: <b id="ap-saldo">R$ 0</b></p>
+            <p>Vencimento: <b id="ap-vencimento">-</b> | Entradas: <span id="ap-qtd-e">0</span> | Saídas: <span id="ap-qtd-s">0</span></p>
+          </div>
+          <div class="box">
+            <h3>Histórico</h3>
+            <table class="grid">
+              <thead>
+                <tr>
+                  <th onclick="ordenarPor('apuracao','competencia')">COMP. <span class="seta-ord" id="seta-apuracao-competencia">↕</span></th>
+                  <th onclick="ordenarPor('apuracao','debitos')">DÉBITOS <span class="seta-ord" id="seta-apuracao-debitos">↕</span></th>
+                  <th onclick="ordenarPor('apuracao','creditos')">CRÉDITOS <span class="seta-ord" id="seta-apuracao-creditos">↕</span></th>
+                  <th onclick="ordenarPor('apuracao','travado')">TRAVADO <span class="seta-ord" id="seta-apuracao-travado">↕</span></th>
+                  <th onclick="ordenarPor('apuracao','saldo')">SALDO <span class="seta-ord" id="seta-apuracao-saldo">↕</span></th>
+                  <th>VENC.</th>
+                  <th>STATUS</th>
+                </tr>
+              </thead>
+              <tbody id="grid-apuracao"><tr><td colspan="7">Carregando...</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- EMPRESAS -->
+        <section id="tela-empresa" class="tela hidden">
+          <div class="page-header">
+            <h2>Empresas e Filiais</h2>
+            <div class="acoes-topo">
+              <button class="btn-novo" data-perm-btn="empresas" onclick="novoEmpresaFilial()">+ Novo</button>
+              <button class="btn-acao-branco btn-icone" data-perm-btn="exportar" onclick="imprimirTela('Empresas')">🖨️</button>
+              <button class="btn-acao-branco btn-icone" data-perm-btn="exportar" onclick="exportarCsv('empresas')">↗</button>
+            </div>
+          </div>
+          <div class="busca-wrap">
+            <span class="busca-icone">🔍</span>
+            <input id="pesquisa-empresa" placeholder="Buscar..." oninput="onBusca('pesquisa-empresa','limpar-empresa',carregarEmpresas)">
+            <button id="limpar-empresa" class="busca-limpar hidden" onclick="limparBusca('pesquisa-empresa','limpar-empresa',carregarEmpresas)">✕</button>
+          </div>
+          <div class="grid-topo"><span></span><span id="total-empresas" class="total-registros">0 de 0 registro(s)</span></div>
+          <div class="box">
+            <table class="grid">
+              <thead>
+                <tr>
+                  <th onclick="ordenarEmpresas('cnpj')">CNPJ <span class="seta-ord" id="seta-emp-cnpj">↕</span></th>
+                  <th onclick="ordenarEmpresas('nome')">NOME <span class="seta-ord" id="seta-emp-nome">↕</span></th>
+                  <th onclick="ordenarEmpresas('tipo')">TIPO <span class="seta-ord" id="seta-emp-tipo">↕</span></th>
+                  <th onclick="ordenarEmpresas('responsavel')">RESPONSÁVEL <span class="seta-ord" id="seta-emp-responsavel">↕</span></th>
+                  <th onclick="ordenarEmpresas('status')">STATUS <span class="seta-ord" id="seta-emp-status">↕</span></th>
+                  <th>AÇÕES</th>
+                </tr>
+              </thead>
+              <tbody id="grid-empresas"><tr><td colspan="6">Carregando...</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- USUÁRIOS -->
+        <section id="tela-usuarios" class="tela hidden">
+          <div class="page-header">
+            <h2>Usuários</h2>
+            <div class="acoes-topo">
+              <button class="btn-novo" data-perm-btn="usuarios" onclick="novoUsuario()">+ Novo</button>
+              <button class="btn-acao-branco btn-icone" data-perm-btn="exportar" onclick="imprimirTela('Usuários')">🖨️</button>
+              <button class="btn-acao-branco btn-icone" data-perm-btn="exportar" onclick="exportarCsv('usuarios')">↗</button>
+            </div>
+          </div>
+          <div class="busca-wrap">
+            <span class="busca-icone">🔍</span>
+            <input id="pesquisa-usuario" placeholder="Buscar..." oninput="onBusca('pesquisa-usuario','limpar-usuario',carregarUsuarios)">
+            <button id="limpar-usuario" class="busca-limpar hidden" onclick="limparBusca('pesquisa-usuario','limpar-usuario',carregarUsuarios)">✕</button>
+          </div>
+          <div class="grid-topo"><span></span><span id="total-usuarios" class="total-registros">0 de 0 registro(s)</span></div>
+          <div class="box">
+            <table class="grid">
+              <thead>
+                <tr>
+                  <th>FOTO</th>
+                  <th onclick="ordenarPor('usuarios','nome')">NOME <span class="seta-ord" id="seta-usuarios-nome">↕</span></th>
+                  <th onclick="ordenarPor('usuarios','email')">E-MAIL <span class="seta-ord" id="seta-usuarios-email">↕</span></th>
+                  <th onclick="ordenarPor('usuarios','perfil')">PERFIL <span class="seta-ord" id="seta-usuarios-perfil">↕</span></th>
+                  <th>EMPRESA</th>
+                  <th>STATUS</th>
+                  <th>AÇÕES</th>
+                </tr>
+              </thead>
+              <tbody id="grid-usuarios"><tr><td colspan="7">Carregando...</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- FORNECEDORES -->
+        <section id="tela-fornecedores" class="tela hidden">
+          <div class="page-header">
+            <h2>Fornecedores</h2>
+            <div class="acoes-topo">
+              <button class="btn-novo" data-perm-btn="fornecedores" onclick="novoFornecedor()">+ Novo</button>
+              <label class="btn-acao-branco btn-icone" data-perm-btn="fornecedores">
+                ⬇️<input id="input-xml-fornecedor" type="file" accept=".xml,text/xml" multiple class="hidden" onchange="importarFornecedoresXml(event)">
+              </label>
+              <button class="btn-acao-branco btn-icone" data-perm-btn="exportar" onclick="imprimirTela('Fornecedores')">🖨️</button>
+              <button class="btn-acao-branco btn-icone" data-perm-btn="exportar" onclick="exportarCsv('fornecedores')">↗</button>
+            </div>
+          </div>
+          <div class="busca-wrap">
+            <span class="busca-icone">🔍</span>
+            <input id="pesquisa-fornecedor" placeholder="Buscar..." oninput="onBusca('pesquisa-fornecedor','limpar-fornecedor',carregarFornecedores)">
+            <button id="limpar-fornecedor" class="busca-limpar hidden" onclick="limparBusca('pesquisa-fornecedor','limpar-fornecedor',carregarFornecedores)">✕</button>
+          </div>
+          <div class="grid-topo"><span></span><span id="total-fornecedores" class="total-registros">0 de 0 registro(s)</span></div>
+          <div class="box">
+            <table class="grid">
+              <thead>
+                <tr>
+                  <th onclick="ordenarPor('fornecedores','cnpj')">CNPJ <span class="seta-ord" id="seta-forn-cnpj">↕</span></th>
+                  <th onclick="ordenarPor('fornecedores','razao')">RAZÃO SOCIAL <span class="seta-ord" id="seta-forn-razao">↕</span></th>
+                  <th onclick="ordenarPor('fornecedores','score')">SCORE <span class="seta-ord" id="seta-forn-score">↕</span></th>
+                  <th onclick="ordenarPor('fornecedores','travado')">TRAVADO <span class="seta-ord" id="seta-forn-travado">↕</span></th>
+                  <th onclick="ordenarPor('fornecedores','status')">STATUS <span class="seta-ord" id="seta-forn-status">↕</span></th>
+                  <th>AÇÕES</th>
+                </tr>
+              </thead>
+              <tbody id="grid-fornecedores"><tr><td colspan="6">Carregando...</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- SAÚDE -->
+        <section id="tela-saude" class="tela hidden">
+          <div class="page-header">
+            <h2>Saúde do Sistema</h2>
+            <div class="acoes-topo"><button class="btn-novo" onclick="verificarSaude()">Verificar</button></div>
+          </div>
+          <div id="saude-result"></div>
+        </section>
+
+        <!-- LIMPEZA -->
+        <section id="tela-limpeza" class="tela hidden">
+          <div class="page-header">
+            <h2>Limpeza da Base</h2>
+            <div class="acoes-topo"><button class="btn-novo" onclick="carregarLimpeza()">🔄 Atualizar</button></div>
+          </div>
+          <div class="box" style="border-left:5px solid #dc2626;background:#fef2f2">
+            <h3 style="margin:0 0 8px;color:#991b1b">⚠️ Área perigosa</h3>
+            <p style="margin:0;font-size:14px">Apaga dados da planilha. <b>Não tem como desfazer.</b> A aba <b>USUARIOS nunca é apagada</b>.</p>
+            <p style="margin:8px 0 0;font-size:13px;color:#6b7280">Para confirmar, digite <b>EXCLUIR</b> no modal.</p>
+          </div>
+          <div class="box">
+            <h3>Limpar tudo de uma vez</h3>
+            <p style="font-size:14px;color:#6b7280">Apaga Fornecedores, Empresas, Entradas, Saídas e Apuração. Mantém Usuários e Licença.</p>
+            <button onclick="abrirModalLimpeza('TUDO','TODA A BASE (exceto Usuários)')" style="background:#dc2626;color:#fff;border:none;padding:12px 20px;border-radius:8px;font-weight:700;cursor:pointer">🗑️ Limpar TODA a base</button>
+          </div>
+          <div class="box">
+            <h3>Limpar separado por aba</h3>
+            <table class="grid">
+              <thead><tr><th>ABA</th><th>REGISTROS</th><th style="text-align:center">AÇÃO</th></tr></thead>
+              <tbody>
+                <tr><td>Fornecedores</td><td><span id="limp-fornecedores">-</span></td><td style="text-align:center"><button onclick="abrirModalLimpeza('FORNECEDORES','Fornecedores')" class="btn-limpar">Limpar Fornecedores</button></td></tr>
+                <tr><td>Empresas e Filiais</td><td><span id="limp-empresas">-</span></td><td style="text-align:center"><button onclick="abrirModalLimpeza('EMPRESAS','Empresas e Filiais')" class="btn-limpar">Limpar Empresas</button></td></tr>
+                <tr><td>Notas Entrada</td><td><span id="limp-entradas">-</span></td><td style="text-align:center"><button onclick="abrirModalLimpeza('ENTRADAS','Notas Entrada')" class="btn-limpar">Limpar Entradas</button></td></tr>
+                <tr><td>Notas Saída</td><td><span id="limp-saidas">-</span></td><td style="text-align:center"><button onclick="abrirModalLimpeza('SAIDAS','Notas Saída')" class="btn-limpar">Limpar Saídas</button></td></tr>
+                <tr><td>Apuração</td><td><span id="limp-apuracao">-</span></td><td style="text-align:center"><button onclick="abrirModalLimpeza('APURACAO','Apuração')" class="btn-limpar">Limpar Apuração</button></td></tr>
+                <tr><td>Usuários <span style="font-size:12px;color:#16a34a;font-weight:700">🔒 PROTEGIDO</span></td><td><span id="limp-usuarios">-</span></td><td style="text-align:center"><button disabled style="background:#f3f4f6;border:1px solid #e5e7eb;color:#9ca3af;padding:8px 14px;border-radius:8px">Não pode apagar</button></td></tr>
+              </tbody>
+            </table>
+            <p id="limpeza-msg" style="font-size:13px;min-height:18px;margin-top:12px"></p>
+          </div>
+        </section>
+      </div>
+
+      <footer class="rodape-licenca">
+        <span>🛡️ Licenciado para: <b id="lic-rodape-nome">Cícero Torquato</b> <span id="lic-rodape-expiracao"></span></span>
+        <span class="rodape-versao">GESASSISTIDA • v1.8.5</span>
+      </footer>
+    </main>
+  </div>
+
+  <!-- MODAL LIMPEZA -->
+  <div id="modal-limpeza" class="modal-overlay hidden">
+    <div class="modal-box" style="max-width:440px">
+            <div class="modal-header"><h3>⚠️ Confirmar exclusão</h3><button onclick="fecharModalLimpeza()">✕</button></div>
+      <div class="modal-body">
+        <p style="text-align:center;font-size:14px;margin:0">Você vai apagar <b id="limpeza-alvo-nome">-</b></p>
+        <p style="text-align:center;font-size:13px;color:#dc2626;margin:0;font-weight:700">ESSA AÇÃO NÃO TEM COMO DESFAZER.</p>
+        <p style="text-align:center;font-size:13px;color:#6b7280;margin:0">Digite <b>EXCLUIR</b> para confirmar:</p>
+        <label>Confirmação<input id="limpeza-confirmacao" placeholder="Digite EXCLUIR" style="text-align:center;font-weight:700;letter-spacing:2px"></label>
+        <p id="limpeza-confirm-msg" style="text-align:center;font-size:13px;min-height:18px;margin:0"></p>
+      </div>
+      <div class="modal-footer">
+        <button onclick="fecharModalLimpeza()">Cancelar</button>
+        <button id="btn-confirmar-limpeza" onclick="confirmarLimpeza()" style="background:#dc2626;color:#fff;border:none;padding:10px 16px;border-radius:8px;font-weight:700;cursor:pointer">🗑️ Excluir agora</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL IMPORTAÇÃO -->
+  <div id="modal-importacao" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-header"><h3 id="titulo-importacao">Importando</h3><button onclick="fecharModalImportacao()">✕</button></div>
+      <div class="modal-body">
+        <p id="importacao-status">Lendo arquivos...</p>
+        <div class="progresso-wrap"><div id="importacao-barra" class="progresso-barra" style="width:0%"></div></div>
+        <p id="importacao-contador">0 de 0</p>
+        <p id="importacao-detalhe"></p>
+        <div id="importacao-resultado"></div>
+      </div>
+      <div class="modal-footer"><button id="btn-fechar-importacao" onclick="fecharModalImportacao()" class="hidden">Fechar</button></div>
+    </div>
+  </div>
+
+  <!-- MODAL NOTA ENTRADA -->
+  <div id="modal-nota-entrada" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-header"><h3 id="titulo-nota-entrada">Nova Nota Entrada</h3><button onclick="fecharNotaEntrada()">✕</button></div>
+      <div class="modal-body">
+        <label>Empresa / Filial <select id="ne-empresa"></select></label>
+        <label>Data <input id="ne-data" type="date"></label>
+        <label>Competência <input id="ne-competencia" placeholder="12/2026" oninput="calcularCbsEntrada()"></label>
+        <label>Fornecedor - CNPJ <input id="ne-cnpj" placeholder="00.000.000/0001-00"></label>
+        <label>Fornecedor - Nome <input id="ne-fornecedor"></label>
+        <label>Chave NF-e <input id="ne-chave" placeholder="44 dígitos"></label>
+        <label>Número NF <input id="ne-numero"></label>
+        <label>Valor Total <input id="ne-valor" type="number" step="0.01" oninput="calcularCbsEntrada()"></label>
+        <label>Base de Cálculo (CBS + IBS) <input id="ne-base" type="number" step="0.01" oninput="calcularCbsEntrada()"></label>
+        <label>Alíquota CBS % <input id="ne-aliquota" type="number" step="0.01" value="0.9" readonly></label>
+        <label>Valor CBS <input id="ne-cbs" type="number" step="0.01" readonly></label>
+        <label>Alíquota IBS % <input id="ne-aliquota-ibs" type="number" step="0.01" value="0.1" readonly></label>
+        <label>Valor IBS <input id="ne-ibs" type="number" step="0.01" readonly></label>
+        <label>Total Reforma (CBS + IBS) <input id="ne-total-reforma" type="number" step="0.01" readonly></label>
+        <p id="msg-nota-entrada"></p>
+      </div>
+      <div class="modal-footer">
+        <button onclick="fecharNotaEntrada()">Cancelar</button>
+        <button class="btn-novo" onclick="salvarNotaEntradaFront()">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL NOTA SAÍDA -->
+  <div id="modal-nota-saida" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-header"><h3 id="titulo-nota-saida">Nova Nota Saída</h3><button onclick="fecharNotaSaida()">✕</button></div>
+      <div class="modal-body">
+        <label>Empresa / Filial <select id="ns-empresa"></select></label>
+        <label>Data <input id="ns-data" type="date"></label>
+        <label>Competência <input id="ns-competencia" placeholder="12/2026" oninput="calcularCbsSaida()"></label>
+        <label>Cliente <input id="ns-cliente"></label>
+        <label>CNPJ Destinatário <input id="ns-cnpj" placeholder="00.000.000/0001-00"></label>
+        <label>Chave NF-e <input id="ns-chave" placeholder="44 dígitos"></label>
+        <label>Número NF <input id="ns-numero"></label>
+        <label>Valor Total <input id="ns-valor" type="number" step="0.01" oninput="calcularCbsSaida()"></label>
+        <label>Base de Cálculo (CBS + IBS) <input id="ns-base" type="number" step="0.01" oninput="calcularCbsSaida()"></label>
+        <label>Alíquota CBS % <input id="ns-aliquota" type="number" step="0.01" value="0.9" readonly></label>
+        <label>Valor CBS <input id="ns-cbs" type="number" step="0.01" readonly></label>
+        <label>Alíquota IBS % <input id="ns-aliquota-ibs" type="number" step="0.01" value="0.1" readonly></label>
+        <label>Valor IBS <input id="ns-ibs" type="number" step="0.01" readonly></label>
+        <label>Total Reforma (CBS + IBS) <input id="ns-total-reforma" type="number" step="0.01" readonly></label>
+        <p id="msg-nota-saida"></p>
+      </div>
+      <div class="modal-footer">
+        <button onclick="fecharNotaSaida()">Cancelar</button>
+        <button class="btn-novo" onclick="salvarNotaSaidaFront()">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL EMPRESA -->
+  <div id="modal-empresa" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-header"><h3 id="titulo-form-empresa">Nova Empresa / Filial</h3><button onclick="fecharFormEmpresa()">✕</button></div>
+      <div class="modal-body">
+        <div class="foto-upload-wrap">
+          <img id="f-logo-preview" class="foto-preview hidden" alt="">
+          <div id="f-logo-inicial" class="foto-preview-inicial">🏢</div>
+          <div>
+            <label class="btn-foto">🏢 Escolher logotipo<input id="f-logo-input" type="file" accept="image/*" onchange="aoEscolherLogoEmpresa(event)" class="hidden"></label>
+            <button onclick="removerLogoEmpresa()" class="btn-remover-foto">Remover logotipo</button>
+          </div>
+        </div>
+        <label>Tipo
+          <select id="f-tipo" onchange="toggleResponsavel()">
+            <option value="MATRIZ">Matriz - Empresa</option>
+            <option value="FILIAL">Filial</option>
+          </select>
+        </label>
+        <label>CNPJ</label>
+        <div class="campo-com-lupa"><input id="f-cnpj" maxlength="18"><button class="btn-lupa" onclick="buscarCNPJ()">🔍</button></div>
+        <p id="f-situacao"></p>
+        <label>Razão Social <input id="f-razao"></label>
+        <label>Nome Fantasia <input id="f-fantasia"></label>
+        <label>CEP</label>
+        <div class="campo-com-lupa"><input id="f-cep" maxlength="9" onblur="buscarCEPEmpesa()"><button class="btn-lupa" onclick="buscarCEPEmpesa()">🔍</button></div>
+        <p id="f-cep-msg"></p>
+        <label>Endereço <input id="f-endereco"></label>
+        <label>Nº <input id="f-numero"></label>
+        <label>Município <input id="f-municipio"></label>
+        <label>UF <input id="f-uf" maxlength="2"></label>
+        <div id="campo-responsavel" class="hidden"><label>Responsável <input id="fil-responsavel"></label></div>
+        <label>Regime
+          <select id="f-regime">
+            <option>Lucro Real</option>
+            <option>Lucro Presumido</option>
+            <option>Simples Híbrido</option>
+            <option>Simples Nacional</option>
+          </select>
+        </label>
+        <p id="msg-empresa"></p>
+      </div>
+      <div class="modal-footer">
+        <button onclick="fecharFormEmpresa()">Cancelar</button>
+        <button class="btn-novo" onclick="salvarEmpresaFront()">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL USUÁRIO -->
+  <div id="modal-usuario" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-header"><h3 id="titulo-form-usuario">Novo Usuário</h3><button onclick="fecharFormUsuario()">✕</button></div>
+      <div class="modal-body">
+        <div class="foto-upload-wrap">
+          <img id="u-foto-preview" class="foto-preview hidden" alt="">
+          <div id="u-foto-inicial" class="foto-preview-inicial">📷</div>
+          <div>
+            <label class="btn-foto">📷 Escolher foto<input id="u-foto-input" type="file" accept="image/*" onchange="aoEscolherFoto(event)" class="hidden"></label>
+            <button onclick="removerFoto()" class="btn-remover-foto">Remover foto</button>
+          </div>
+        </div>
+        <label>E-mail <input id="u-email"></label>
+        <label>Nome <input id="u-nome"></label>
+        <label>Perfil
+          <select id="u-perfil" onchange="onTrocarPerfilUsuario()">
+            <option value="ADMIN_GERAL">Administrador Geral</option>
+            <option value="ADMIN_EMPRESA">Administrador por Empresa</option>
+            <option value="USUARIO">Usuário</option>
+            <option value="ADMIN">ADMIN (antigo)</option>
+            <option value="FINANCEIRO">FINANCEIRO (antigo)</option>
+            <option value="FISCAL">FISCAL (antigo)</option>
+            <option value="DIRETORIA">DIRETORIA (antigo)</option>
+            <option value="LEITURA">LEITURA (antigo)</option>
+          </select>
+        </label>
+        <div id="wrap-u-empresa">
+          <label>Empresa - Matriz / Filial<select id="u-empresa"></select></label>
+          <small style="color:#64748b;font-weight:400">Admin por Empresa e Usuário só veem Matriz + Filiais desta empresa.</small>
+        </div>
+
+        <label style="margin-top:6px">Permissões do usuário</label>
+        <div id="u-permissoes">
+          <label class="perm-check"><input type="checkbox" data-perm="dashboard" checked> Dashboard</label>
+          <label class="perm-check"><input type="checkbox" data-perm="apuracao" checked> Apuração</label>
+          <label class="perm-check"><input type="checkbox" data-perm="entrada" checked> Notas Entrada</label>
+          <label class="perm-check"><input type="checkbox" data-perm="saida" checked> Notas Saída</label>
+          <label class="perm-check"><input type="checkbox" data-perm="fornecedores" checked> Fornecedores</label>
+          <label class="perm-check"><input type="checkbox" data-perm="empresas" checked> Empresas e Filiais</label>
+          <label class="perm-check"><input type="checkbox" data-perm="usuarios"> Usuários</label>
+          <label class="perm-check"><input type="checkbox" data-perm="limpeza"> Limpeza da Base</label>
+          <label class="perm-check"><input type="checkbox" data-perm="exportar" checked> Exportar CSV / Imprimir</label>
+          <label class="perm-check"><input type="checkbox" data-perm="excluir"> Excluir</label>
+        </div>
+
+        <label>Senha <input id="u-senha" type="password" placeholder="Deixe em branco para manter a atual ao alterar"></label>
+        <label>CEP</label>
+        <div class="campo-com-lupa"><input id="u-cep" maxlength="9" placeholder="00000-000" onblur="buscarCEPUsuario()"><button class="btn-lupa" onclick="buscarCEPUsuario()">🔍</button></div>
+        <p id="u-cep-msg"></p>
+        <label>Endereço <input id="u-endereco"></label>
+        <label>Nº <input id="u-numero" placeholder="123"></label>
+        <label>Município <input id="u-municipio" placeholder="Maceió"></label>
+        <label>UF <input id="u-uf" maxlength="2" placeholder="AL"></label>
+        <p id="msg-usuario"></p>
+      </div>
+      <div class="modal-footer">
+        <button onclick="fecharFormUsuario()">Cancelar</button>
+        <button class="btn-novo" onclick="salvarUsuario()">Salvar Usuário</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL FORNECEDOR -->
+  <div id="modal-fornecedor" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-header"><h3 id="titulo-form-fornecedor">Novo Fornecedor</h3><button onclick="fecharFormFornecedor()">✕</button></div>
+      <div class="modal-body">
+        <label>CNPJ completo - 14 dígitos</label>
+        <div class="campo-com-lupa"><input id="for-cnpj" maxlength="18" placeholder="00.000.000/0001-00"><button class="btn-lupa" onclick="buscarCNPJFornecedor()">🔍</button></div>
+        <p id="for-situacao"></p>
+        <label>Razão Social <input id="for-razao"></label>
+        <label>Nome Fantasia <input id="for-fantasia"></label>
+        <label>CEP</label>
+        <div class="campo-com-lupa"><input id="for-cep" maxlength="9" placeholder="00000-000" onblur="buscarCEPFornecedor()"><button class="btn-lupa" onclick="buscarCEPFornecedor()">🔍</button></div>
+        <p id="for-cep-msg"></p>
+        <label>Endereço <input id="for-endereco"></label>
+        <label>Nº <input id="for-numero" placeholder="123"></label>
+        <label>Município <input id="for-municipio" placeholder="Maceió"></label>
+        <label>UF <input id="for-uf" maxlength="2" placeholder="AL"></label>
+        <label>Score
+          <select id="for-score">
+            <option value="VERDE">🟢 VERDE</option>
+            <option value="AMARELO">🟡 AMARELO</option>
+            <option value="VERMELHO">🔴 VERMELHO</option>
+          </select>
+        </label>
+        <label>Crédito Travado <input id="for-travado" type="number" step="0.01"></label>
+        <label>Status
+          <select id="for-status">
+            <option>ATIVO</option>
+            <option>INATIVO</option>
+          </select>
+        </label>
+        <p id="msg-fornecedor"></p>
+      </div>
+      <div class="modal-footer">
+        <button onclick="fecharFormFornecedor()">Cancelar</button>
+        <button class="btn-novo" onclick="salvarFornecedorFront()">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <?!= include('Scripts.html') ?>
+</body>
+</html>
